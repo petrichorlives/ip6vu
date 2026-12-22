@@ -6,375 +6,7 @@
 <title>Voyager Audio Works — VAW-80 Nocturne Spectrum Analyzer</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="apple-touch-icon" href="assets/favicon.svg">
-<style>
-/* ---------- typefaces (bundled; no network needed) ---------- */
-@font-face{font-family:'Barlow Condensed';src:url('assets/fonts/barlow-condensed-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url('assets/fonts/barlow-condensed-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url('assets/fonts/barlow-condensed-600.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url('assets/fonts/barlow-condensed-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'IBM Plex Mono';src:url('assets/fonts/ibm-plex-mono-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'IBM Plex Mono';src:url('assets/fonts/ibm-plex-mono-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:'IBM Plex Mono';src:url('assets/fonts/ibm-plex-mono-600.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
-
-:root{
-  --font-ui:'Barlow Condensed','Arial Narrow','Helvetica Neue',sans-serif;
-  --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
-
-  --case:#484b40;
-  --case-hi:#66695a;
-  --case-lo:#1c1e19;
-  --panel:#1b1d18;
-  --well:#070906;
-
-  --ink:#e7e1cc;
-  --ink-dim:#b3ae96;
-  --ink-faint:rgba(231,225,204,.44);
-  --amber:#e2a13e;
-  --amber-hi:#ffd07c;
-  --amber-deep:#a86722;
-  --signal:#b3bf6f;
-  --rust:#d0643a;
-  --brass:#b78f55;
-  --line:rgba(231,225,204,.18);
-
-  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
-  --brushed:repeating-linear-gradient(93deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.04) 1px 2px,transparent 2px 5px);
-}
-
-*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
-html,body{width:100vw;height:100vh;height:100dvh;background:#0b0c0a;font-family:var(--font-ui);color:var(--ink);overflow:hidden;display:flex;justify-content:center;align-items:center;-webkit-font-smoothing:antialiased}
-em{font-style:normal}
-i{font-style:normal}
-
-/* ---------- main chassis: powder-coated field grey with brushed grain ---------- */
-.vfd-container{
-  width:100vw;height:100vh;height:100dvh;position:relative;overflow:hidden;
-  display:flex;flex-direction:column;justify-content:space-between;gap:12px;
-  padding:max(22px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));
-  background:
-    var(--noise),
-    var(--brushed),
-    radial-gradient(120% 95% at 50% 0%,#606354 0%,#4b4e42 36%,#31342d 76%,#1f211c 100%);
-  background-blend-mode:overlay,soft-light,normal;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 2px 0 rgba(255,255,255,.12),inset 0 -14px 30px rgba(0,0,0,.42),inset 0 0 90px rgba(0,0,0,.24);
-}
-.vfd-container::before{content:"";position:absolute;inset:8px;border:1px solid rgba(0,0,0,.55);box-shadow:0 0 0 1px rgba(255,255,255,.055),inset 0 0 0 1px rgba(255,255,255,.035);border-radius:3px;pointer-events:none;z-index:6}
-
-/* ---------- slotted chassis fasteners ---------- */
-.chassis-screw{
-  position:absolute;width:18px;height:18px;border-radius:50%;z-index:30;
-  background:radial-gradient(circle at 32% 28%,#a2a497 0%,#666960 28%,#33352f 62%,#131411 100%);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.75),inset 0 1px 1px rgba(255,255,255,.3),0 2px 3px rgba(0,0,0,.65),0 0 0 2px rgba(0,0,0,.16);
-}
-.chassis-screw::after{content:"";position:absolute;top:50%;left:3px;right:3px;height:2px;border-radius:1px;background:linear-gradient(#090a08,#30322c);box-shadow:0 1px 0 rgba(255,255,255,.2);transform:translateY(-50%) rotate(var(--slot,35deg))}
-.screw-tl{top:12px;left:12px}.screw-tr{top:12px;right:12px;--slot:-28deg}
-.screw-bl{bottom:12px;left:12px;--slot:72deg}.screw-br{bottom:12px;right:12px;--slot:14deg}
-
-/* ---------- header / top control rail ---------- */
-.vfd-header{height:60px;display:flex;justify-content:space-between;align-items:stretch;gap:10px;z-index:4;flex:0 0 auto}
-.faceplate-bay{
-  background:linear-gradient(180deg,#22241e 0%,#181a15 46%,#0f110d 100%);
-  border:1px solid #070806;border-radius:2px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.025),inset 0 -3px 6px rgba(0,0,0,.5),0 2px 0 rgba(0,0,0,.52),0 -1px 0 rgba(255,255,255,.1);
-  display:flex;align-items:center;
-}
-.name-bay{height:100%;flex:0 1 auto;gap:11px;padding:0 16px 0 14px;position:relative}
-.name-bay::after{content:"";position:absolute;right:5px;top:8px;bottom:8px;width:1px;background:linear-gradient(transparent,rgba(255,255,255,.1),transparent)}
-.status-led{
-  width:9px;height:9px;border-radius:50%;flex:0 0 auto;
-  background:radial-gradient(circle at 35% 30%,#fff0bf 0%,#f0b24d 34%,#a76124 68%,#3a1f0c 100%);
-  box-shadow:0 0 0 2px #0a0b08,0 0 0 3px #505347,0 0 12px rgba(226,161,62,.8),0 0 26px rgba(226,161,62,.3);
-}
-.brand-copy{display:flex;flex-direction:column;gap:3px;line-height:1;white-space:nowrap}
-.device-name{font:600 15px/1 var(--font-ui);letter-spacing:2.4px;color:var(--ink);text-transform:uppercase;text-shadow:0 1px 0 #000,0 -1px 0 rgba(255,255,255,.08)}
-.device-model{font:500 8px/1 var(--font-mono);letter-spacing:1.5px;color:var(--amber);text-transform:uppercase;opacity:.88}
-.device-model span{opacity:.45;margin:0 2px}
-.header-center{flex:1 1 auto;display:flex;align-items:center;gap:14px;min-width:0;padding:0 6px}
-.header-rule{flex:1 1 auto;height:1px;min-width:12px;background:linear-gradient(90deg,transparent,rgba(15,16,13,.85) 20%,rgba(15,16,13,.85) 80%,transparent);box-shadow:0 1px 0 rgba(255,255,255,.14)}
-.header-spec{font:600 11px/1 var(--font-ui);letter-spacing:3.2px;color:rgba(231,225,204,.58);text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.8),0 -1px 0 rgba(255,255,255,.06)}
-.header-vent-bay{height:100%;flex:0 0 144px;padding:0 13px;background:linear-gradient(180deg,#0a0b08,#11130f);box-shadow:inset 0 2px 5px #000,inset 0 0 0 1px rgba(255,255,255,.03),0 2px 0 rgba(0,0,0,.5)}
-.vent-field{width:100%;height:100%;display:flex;align-items:center;justify-content:space-between;gap:5px}
-.vent-slat{width:3px;height:30px;border-radius:2px;background:linear-gradient(90deg,#030403,#0b0c09);box-shadow:inset 0 1px 2px #000,1px 0 0 rgba(255,255,255,.13),2px 0 2px rgba(0,0,0,.4)}
-.clock-bay{height:100%;flex:0 0 auto;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;padding:0 17px 0 15px;min-width:132px}
-.clock-caption{font:600 7px/1 var(--font-ui);letter-spacing:1.9px;color:rgba(231,225,204,.48);text-transform:uppercase}
-.time-display{font:500 14px/1 var(--font-mono);letter-spacing:1.4px;color:var(--amber-hi);text-shadow:0 0 10px rgba(226,161,62,.5)}
-
-/* ---------- display bezel + recessed glass ---------- */
-.display-bezel{
-  flex:1;min-height:0;position:relative;display:flex;z-index:3;
-  padding:23px 25px 21px;
-  background:linear-gradient(180deg,#20221c 0%,#151712 48%,#0d0f0c 100%);
-  border:1px solid #080907;border-radius:5px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.11),inset 0 0 0 1px rgba(255,255,255,.028),inset 0 -2px 4px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.42),0 3px 0 rgba(0,0,0,.38),0 9px 22px rgba(0,0,0,.3);
-}
-.bezel-label{position:absolute;left:46px;top:7px;display:flex;align-items:center;gap:9px;font:600 9px/1 var(--font-ui);letter-spacing:2.2px;color:rgba(231,225,204,.62);text-transform:uppercase;z-index:5;text-shadow:0 1px 0 #000;white-space:nowrap}
-.bezel-label i{width:18px;height:1px;background:rgba(231,225,204,.3);display:block}
-.bezel-label span:first-child{color:rgba(255,208,124,.8)}
-.bezel-spec{position:absolute;right:44px;top:8px;font:500 7.5px/1 var(--font-mono);letter-spacing:1.3px;color:rgba(231,225,204,.36);text-transform:uppercase;z-index:5;white-space:nowrap}
-.bezel-screw{position:absolute;width:7px;height:7px;border-radius:50%;z-index:6;background:radial-gradient(circle at 32% 28%,#a0a294,#5a5d54 38%,#252721 75%,#10110e);box-shadow:inset 0 0 0 1px rgba(0,0,0,.65),0 1px 1px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.25)}
-.bezel-screw::after{content:"";position:absolute;top:50%;left:1px;right:1px;height:1px;background:#0b0c09;transform:translateY(-50%) rotate(var(--slot,45deg))}
-.bs-tl{top:8px;left:13px}.bs-tr{top:8px;right:13px;--slot:-32deg}.bs-bl{bottom:8px;left:13px;--slot:70deg}.bs-br{bottom:8px;right:13px;--slot:20deg}
-
-.vis-container{
-  flex:1;min-height:0;position:relative;overflow:hidden;border-radius:3px;
-  background:#060805;
-  box-shadow:inset 0 0 0 1px #000,inset 0 0 0 2px rgba(190,184,152,.1),inset 0 14px 30px rgba(0,0,0,.85),inset 0 -8px 20px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.7);
-}
-#visCanvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;display:block}
-.vis-container::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px);opacity:.5}
-.vis-container::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 52%,rgba(0,0,0,.42) 100%),linear-gradient(114deg,rgba(255,247,220,.06) 0%,rgba(255,247,220,.02) 16%,transparent 29%)}
-.freq-legend{position:absolute;bottom:3px;left:12px;right:12px;display:flex;justify-content:space-between;font:500 7px/1 var(--font-mono);color:rgba(208,203,175,.64);pointer-events:none;z-index:3;letter-spacing:.4px;text-shadow:0 1px 1px #000}
-.freq-legend span{padding-left:4px;border-left:1px solid rgba(208,203,175,.28)}
-
-/* ---------- lower specification rail ---------- */
-.control-deck{flex:0 0 auto;height:48px;display:flex;align-items:stretch;gap:8px;z-index:4}
-.deck-plate{
-  display:flex;align-items:center;gap:20px;padding:0 16px;min-width:0;white-space:nowrap;
-  background:linear-gradient(180deg,#1b1d18 0%,#121410 100%);
-  border:1px solid #070806;border-radius:2px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.075),inset 0 0 0 1px rgba(255,255,255,.02),inset 0 -3px 6px rgba(0,0,0,.45),0 2px 0 rgba(0,0,0,.45);
-  font:500 8.5px/1 var(--font-mono);letter-spacing:1.1px;color:var(--ink-dim);text-transform:uppercase;
-}
-.deck-plate em{color:rgba(231,225,204,.43);margin-right:6px;letter-spacing:1.3px}
-.deck-plate b{font-weight:500;color:var(--ink)}
-.spec-plate{flex:1 1 auto;justify-content:space-between;gap:8px 16px;overflow:hidden}
-.spec-plate span{display:flex;align-items:center;min-width:0}
-.plate-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--signal);box-shadow:0 0 6px rgba(179,191,111,.8);margin-right:8px;flex:0 0 auto}
-.serial-plate{flex:0 0 auto;gap:9px;padding:0 13px}
-.serial-label{color:rgba(231,225,204,.43);letter-spacing:1.3px}
-.serial-code{font-weight:600;color:var(--ink);letter-spacing:1.4px}
-.barcode{display:block;width:62px;height:18px;opacity:.58;background:repeating-linear-gradient(90deg,#d9d2b9 0 1px,transparent 1px 3px,#d9d2b9 3px 5px,transparent 5px 6px,#d9d2b9 6px 7px,transparent 7px 10px)}
-.cal-sticker{
-  flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 13px 0 10px;white-space:nowrap;
-  background:linear-gradient(180deg,#d7a653 0%,#bd873b 55%,#a06e2e 100%);
-  border:1px solid #6d4e1e;border-radius:2px;color:#1b150b;
-  box-shadow:inset 0 1px 0 rgba(255,245,210,.45),inset 0 -2px 4px rgba(60,35,5,.3),0 2px 3px rgba(0,0,0,.55);
-  transform:rotate(-1.1deg);transform-origin:center;margin:2px 3px;
-}
-.cal-ring{width:21px;height:21px;border-radius:50%;border:1.5px solid rgba(27,21,11,.72);display:flex;align-items:center;justify-content:center;font:600 11px/1 var(--font-ui)}
-.cal-copy{display:flex;flex-direction:column;gap:2px;line-height:1}
-.cal-copy b{font:700 10px/1 var(--font-ui);letter-spacing:1.7px}
-.cal-copy small{font:600 6.5px/1 var(--font-mono);letter-spacing:1.2px;opacity:.8}
-
-/* ---------- power-on flicker ---------- */
-.vfd-container.off .faceplate-bay,.vfd-container.off .display-bezel,.vfd-container.off .control-deck{opacity:0}
-@keyframes flick{0%{opacity:.25}28%{opacity:.7}44%{opacity:.34}100%{opacity:1}}
-.vfd-container.on .vfd-header .faceplate-bay{animation:flick .55s ease-out both}
-.vfd-container.on .vfd-header .faceplate-bay:nth-child(2){animation-delay:.1s}
-.vfd-container.on .vfd-header .faceplate-bay:nth-child(3){animation-delay:.2s}
-.vfd-container.on .display-bezel{animation:flick .65s .14s ease-out both}
-.vfd-container.on .control-deck{animation:flick .55s .26s ease-out both}
-
-/* ---------- boot overlay: same enamel chassis, central brand & self-test screen ---------- */
-#overlay{
-  position:absolute;inset:0;z-index:20;overflow:hidden;cursor:pointer;
-  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
-  padding:max(34px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
-  background:
-    var(--noise),
-    var(--brushed),
-    radial-gradient(ellipse at 50% 34%,#5c5f50 0%,#474a3f 38%,#2b2e27 76%,#1b1d19 100%);
-  background-blend-mode:overlay,soft-light,normal;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 0 90px rgba(0,0,0,.4);
-  transition:opacity .5s ease,transform .5s ease;
-}
-#overlay::before{content:"";position:absolute;inset:26px;border:1px solid rgba(0,0,0,.42);box-shadow:0 0 0 1px rgba(255,255,255,.05),inset 0 0 0 1px rgba(255,255,255,.035);border-radius:3px;pointer-events:none;z-index:0}
-#overlay.out{opacity:0;transform:scale(1.035);pointer-events:none}
-#overlay .chassis-screw{z-index:8}
-.overlay-topline{width:100%;max-width:1080px;display:flex;align-items:center;justify-content:center;gap:13px;flex:0 0 auto;position:relative;z-index:2;font:600 10px/1 var(--font-ui);letter-spacing:2.8px;color:rgba(231,225,204,.62);text-transform:uppercase;text-shadow:0 1px 0 rgba(0,0,0,.75);white-space:nowrap}
-.overlay-topline .rule{flex:1 1 auto;height:1px;min-width:18px;background:linear-gradient(90deg,transparent,rgba(12,13,10,.8));box-shadow:0 1px 0 rgba(255,255,255,.11)}
-.overlay-topline .rule:last-child{transform:scaleX(-1)}
-.overlay-topline i{width:4px;height:4px;background:var(--amber);transform:rotate(45deg);box-shadow:0 0 6px rgba(226,161,62,.45);flex:0 0 auto}
-.overlay-topline span:first-of-type{color:rgba(255,208,124,.82)}
-
-#flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,208,124,.85) 0%,rgba(226,161,62,.32) 40%,transparent 72%);opacity:0;pointer-events:none;z-index:25}
-#flash.go{animation:flashgo .18s ease-out}
-@keyframes flashgo{0%{opacity:.8}100%{opacity:0}}
-#streak{position:absolute;top:22%;left:-30%;width:30%;height:90px;background:linear-gradient(90deg,transparent,rgba(232,200,154,.14) 45%,rgba(255,236,210,.42) 50%,rgba(232,200,154,.14) 55%,transparent);filter:blur(7px);opacity:0;pointer-events:none;z-index:24;mix-blend-mode:screen}
-
-.center-branding{flex:1 1 auto;min-height:0;width:100%;max-width:640px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;position:relative;z-index:2;padding:8px 0}
-.brand-lockup{display:flex;flex-direction:column;align-items:center;width:100%}
-.exact-logo-frame{width:clamp(84px,11.5vh,124px);aspect-ratio:1;display:flex;justify-content:center;margin-bottom:12px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(226,161,62,.16));transition:width .3s ease,margin .3s ease}
-.exact-logo-frame svg{width:100%;height:100%;display:block}
-.brand-title-group{display:flex;flex-direction:column;align-items:center;gap:7px}
-.brand-main-title{font:700 clamp(36px,4.8vw,58px)/.9 var(--font-ui);letter-spacing:.18em;padding-left:.18em;color:#f0ead6;text-transform:uppercase;text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 26px rgba(255,208,124,.12);transition:font-size .3s ease}
-.brand-sub-title{font:600 clamp(11px,1.15vw,15px)/1 var(--font-ui);letter-spacing:.46em;padding-left:.46em;color:var(--amber);text-transform:uppercase;text-shadow:0 1px 0 rgba(0,0,0,.7)}
-.brand-copyright{font:500 8px/1.4 var(--font-mono);letter-spacing:1.8px;color:rgba(231,225,204,.52);margin-top:14px;text-transform:uppercase}
-.brand-copyright b{color:rgba(255,208,124,.78);font-weight:500}
-.start-prompt{
-  margin-top:24px;display:inline-block;padding:11px 19px;max-width:94vw;
-  border:1px solid rgba(231,225,204,.26);border-radius:2px;
-  background:linear-gradient(180deg,rgba(23,25,20,.95) 0%,rgba(10,11,9,.95) 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 0 1px rgba(255,255,255,.02),0 2px 0 rgba(0,0,0,.5),0 8px 18px rgba(0,0,0,.3);
-  font:600 12px/1.35 var(--font-ui);letter-spacing:2.8px;color:var(--amber-hi);text-transform:uppercase;
-  text-shadow:0 0 12px rgba(226,161,62,.42);animation:pulse-glow 2.1s infinite ease-in-out;
-}
-.start-prompt::before{content:"\25B8";display:inline-block;margin-right:10px;font-size:10px;color:var(--amber);transform:translateY(-1px)}
-@keyframes pulse-glow{0%,100%{opacity:.55}50%{opacity:1}}
-
-/* boot readout */
-.boot-stage{width:100%;margin-top:14px;display:none}
-.overlay-booting .boot-stage{display:block}
-.boot-screen{
-  position:relative;width:100%;padding:11px 12px 4px;border-radius:4px;overflow:hidden;
-  background:linear-gradient(180deg,#11140e 0%,#0a0c08 52%,#060805 100%);
-  border:1px solid #050604;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.025),inset 0 12px 26px rgba(0,0,0,.8),0 0 0 1px rgba(0,0,0,.4),0 3px 0 rgba(0,0,0,.36),0 12px 26px rgba(0,0,0,.28);
-}
-.boot-screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);opacity:.45}
-.boot-screen-head{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px 7px;font:500 7.5px/1 var(--font-mono);letter-spacing:1.5px;color:rgba(211,204,174,.5);text-transform:uppercase;white-space:nowrap}
-.boot-screen-head span:last-child{color:rgba(226,161,62,.65)}
-#welcome{font:600 20px/1 var(--font-ui);letter-spacing:5px;padding-left:5px;color:var(--amber-hi);text-transform:uppercase;opacity:0;text-shadow:0 0 14px rgba(226,161,62,.55);white-space:nowrap}
-#gaugeCanvas{position:relative;z-index:1;width:100%;height:94px;display:block}
-#bootCanvas{position:relative;z-index:1;width:100%;height:60px;display:block;border-radius:2px;box-shadow:0 0 0 1px rgba(190,184,152,.1),0 0 0 2px rgba(0,0,0,.55)}
-#bootLog{
-  position:relative;z-index:1;margin-top:9px;padding:8px 4px 0;border-top:1px dashed rgba(211,204,174,.16);
-  font:500 8px/1.55 var(--font-mono);letter-spacing:.8px;color:rgba(221,214,185,.86);text-align:left;white-space:pre;
-  height:calc(8px * 1.55 * 6 + 8px);overflow:hidden;
-}
-#bootLog::first-line{color:var(--amber-hi)}
-
-.overlay-bottom{width:100%;max-width:760px;display:flex;flex-direction:column;align-items:center;gap:9px;position:relative;z-index:2;flex:0 0 auto}
-.status-bar-container{
-  width:100%;padding:11px 15px 12px;display:flex;flex-direction:column;gap:9px;
-  background:linear-gradient(180deg,#20221d 0%,#121410 48%,#0b0d0a 100%);
-  border:1px solid #070806;border-radius:3px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.025),inset 0 -3px 6px rgba(0,0,0,.5),0 2px 0 rgba(0,0,0,.5),0 12px 26px rgba(0,0,0,.32);
-}
-.status-readouts{display:flex;justify-content:space-between;align-items:center;gap:10px;font:500 9px/1 var(--font-mono);letter-spacing:1.4px;color:rgba(231,225,204,.74);text-transform:uppercase}
-.status-readouts span{display:flex;align-items:center;gap:7px;white-space:nowrap}
-.status-readouts span:first-child{color:rgba(255,208,124,.82)}
-.status-readouts span:last-child{color:var(--amber-hi);min-width:3ch;justify-content:flex-end}
-.status-indicator{width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0bf,#e9a743 42%,#8c4f1d 80%);box-shadow:0 0 0 1px #0b0c09,0 0 8px rgba(226,161,62,.8);flex:0 0 auto}
-.overlay-booting .status-indicator{animation:pulse-glow .55s infinite}
-.boot-progress-bar{width:100%;height:7px;background:#060805;border:1px solid rgba(196,186,150,.2);border-radius:1px;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.06)}
-.boot-progress-fill{width:0%;height:100%;background:repeating-linear-gradient(135deg,rgba(0,0,0,.14) 0 4px,transparent 4px 8px),linear-gradient(90deg,#69784a 0%,#a8944d 52%,#e2a13e 84%,#ffd07c 100%);box-shadow:0 0 12px rgba(226,161,62,.55)}
-.overlay-footline{font:500 7.5px/1.5 var(--font-mono);letter-spacing:1.4px;color:rgba(231,225,204,.4);text-transform:uppercase;text-align:center;white-space:nowrap}
-.foot-compact{display:none}
-
-/* compact boot lockup once self-test starts */
-.overlay-booting .exact-logo-frame{width:62px;margin-bottom:6px}
-.overlay-booting .brand-title-group{gap:4px}
-.overlay-booting .brand-main-title{font-size:30px}
-.overlay-booting .brand-sub-title{font-size:10.5px}
-.overlay-booting .brand-copyright{margin-top:7px}
-.overlay-booting .center-branding{justify-content:center}
-
-/* ---------- responsive: tablet / phone ---------- */
-@media (max-width:1040px){
-  .bezel-spec{display:none}
-  .header-spec{letter-spacing:2.2px;font-size:10px}
-  .serial-plate .barcode{display:none}
-}
-@media (max-width:880px){
-  .header-center,.header-vent-bay{display:none}
-  .spec-plate span:nth-child(n+3){display:none}
-  .serial-plate{display:none}
-}
-@media (max-width:640px){
-  .vfd-container{gap:8px;padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(11px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-  .vfd-container::before{inset:5px}
-  .chassis-screw{width:13px;height:13px}
-  .chassis-screw::after{left:2px;right:2px;height:1.5px}
-  .screw-tl{top:8px;left:8px}.screw-tr{top:8px;right:8px}.screw-bl{bottom:8px;left:8px}.screw-br{bottom:8px;right:8px}
-  .vfd-header{height:48px;gap:7px}
-  .name-bay{padding:0 11px 0 10px;gap:8px}
-  .name-bay::after{display:none}
-  .status-led{width:7px;height:7px}
-  .device-name{font-size:11.5px;letter-spacing:1.6px}
-  .device-model{font-size:6.5px;letter-spacing:1px}
-  .clock-bay{min-width:0;padding:0 11px 0 10px;gap:2px}
-  .clock-caption{font-size:6px;letter-spacing:1.3px}
-  .time-display{font-size:12px;letter-spacing:1px}
-  .display-bezel{padding:18px 9px 9px;border-radius:3px}
-  .bezel-label{left:25px;top:5px;font-size:7px;letter-spacing:1.3px;gap:5px}
-  .bezel-label span:nth-of-type(2),.bezel-label i{display:none}
-  .bezel-screw{width:6px;height:6px}
-  .bs-tl{top:6px;left:8px}.bs-tr{top:6px;right:8px}.bs-bl{bottom:6px;left:8px}.bs-br{bottom:6px;right:8px}
-  .vis-container{border-radius:2px}
-  .freq-legend{left:7px;right:7px;bottom:3px;font-size:5.8px;letter-spacing:0}
-  .freq-legend span{padding-left:2px}
-  .control-deck{height:36px;gap:6px}
-  .deck-plate{padding:0 9px;font-size:7px;letter-spacing:.6px}
-  .spec-plate{gap:8px}
-  .deck-plate em{margin-right:4px;letter-spacing:.8px}
-  .cal-sticker{padding:0 8px 0 6px;gap:5px;margin:2px 1px}
-  .cal-ring{width:17px;height:17px;font-size:9px}
-  .cal-copy b{font-size:8px;letter-spacing:1.2px}
-  .cal-copy small{font-size:5.5px;letter-spacing:.8px}
-
-  #overlay{padding:max(24px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(13px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
-  #overlay::before{inset:16px}
-  .overlay-topline{font-size:7.5px;letter-spacing:1.8px;gap:8px}
-  .overlay-topline span:nth-of-type(3),.overlay-topline i:nth-of-type(2){display:none}
-  .exact-logo-frame{width:88px;margin-bottom:9px}
-  .brand-title-group{gap:6px}
-  .brand-main-title{font-size:clamp(30px,10.5vw,44px)}
-  .brand-sub-title{font-size:11px;letter-spacing:.42em;padding-left:.42em}
-  .brand-copyright{font-size:6.8px;letter-spacing:1px;margin-top:11px}
-  .start-prompt{margin-top:18px;padding:10px 13px;font-size:10px;letter-spacing:1.9px}
-  .start-prompt::before{margin-right:7px}
-  .boot-stage{margin-top:10px}
-  .boot-screen{padding:8px 8px 3px}
-  .boot-screen-head{font-size:6.5px;letter-spacing:.9px;padding-bottom:5px;gap:6px}
-  #welcome{font-size:15px;letter-spacing:3.2px;padding-left:3.2px}
-  #gaugeCanvas{height:76px}
-  #bootCanvas{height:46px}
-  #bootLog{font-size:7.2px;letter-spacing:.25px;line-height:1.55;margin-top:7px;padding:6px 2px 0;height:calc(7.2px * 1.55 * 6 + 6px)}
-  .overlay-bottom{gap:7px}
-  .status-bar-container{padding:9px 10px 10px;gap:7px}
-  .status-readouts{font-size:7.5px;letter-spacing:.7px;gap:6px}
-  .status-readouts span{gap:5px}
-  .overlay-footline{font-size:6.3px;letter-spacing:.8px;white-space:nowrap}
-  .foot-full{display:none}.foot-compact{display:inline}
-  .overlay-booting .exact-logo-frame{width:50px;margin-bottom:4px}
-  .overlay-booting .brand-main-title{font-size:25px}
-  .overlay-booting .brand-sub-title{font-size:9px}
-  .overlay-booting .brand-copyright{margin-top:5px}
-}
-@media (max-width:360px){
-  .spec-plate span:nth-child(2){display:none}
-  .status-readouts{font-size:7px;letter-spacing:.4px}
-  .freq-legend{font-size:5.2px}
-  .overlay-topline span:nth-of-type(4),.overlay-topline i{display:none}
-}
-@media (max-height:720px){
-  #overlay{padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
-  .exact-logo-frame{width:66px;margin-bottom:6px}
-  .brand-main-title{font-size:34px}
-  .brand-sub-title{font-size:10px}
-  .brand-copyright{margin-top:7px;font-size:6.8px}
-  .start-prompt{margin-top:12px;padding:9px 14px}
-  .boot-stage{margin-top:8px}
-  #gaugeCanvas{height:62px}
-  #bootCanvas{height:42px}
-  #bootLog{margin-top:6px;padding-top:5px;height:calc(8px * 1.55 * 5 + 5px)}
-  .overlay-bottom{gap:6px}
-  .status-bar-container{padding:8px 12px 9px;gap:6px}
-  .overlay-footline{display:none}
-  .overlay-booting .exact-logo-frame{width:44px;margin-bottom:3px}
-  .overlay-booting .brand-main-title{font-size:24px}
-  .overlay-booting .brand-copyright{margin-top:4px}
-  .overlay-booting .brand-sub-title{font-size:9px}
-  .overlay-booting .boot-stage{margin-top:6px}
-  .overlay-booting #bootLog{height:calc(8px * 1.55 * 4 + 5px)}
-}
-@media (max-height:720px) and (max-width:640px){
-  #bootLog,.overlay-booting #bootLog{height:calc(7.2px * 1.55 * 4 + 5px)}
-}
-/* very short landscape screens: keep the self-test readout clear of the status rail */
-@media (max-height:480px){
-  #overlay{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
-  .overlay-topline{display:none}
-  .overlay-booting .exact-logo-frame{width:36px;margin-bottom:2px}
-  .overlay-booting .brand-main-title{font-size:22px}
-  .overlay-booting .brand-copyright{display:none}
-  .overlay-booting .boot-stage{margin-top:4px}
-  #gaugeCanvas{height:48px}
-  #bootCanvas{height:38px}
-  #bootLog,.overlay-booting #bootLog{height:calc(8px * 1.55 * 3 + 5px)}
-}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="vfd-container off" id="chassis">
@@ -391,7 +23,7 @@ i{font-style:normal}
     </div>
     <div class="header-center" aria-hidden="true">
       <span class="header-rule"></span>
-      <span class="header-spec">FIELD SPECTRUM ANALYZER &middot; SERIES 80</span>
+      <span class="header-spec">PERSONAL SPECTRUM SYSTEM &middot; 1994</span>
       <span class="header-rule"></span>
     </div>
     <div class="faceplate-bay header-vent-bay" aria-hidden="true">
@@ -411,13 +43,14 @@ i{font-style:normal}
     <span class="bezel-screw bs-tl"></span><span class="bezel-screw bs-tr"></span>
     <span class="bezel-screw bs-bl"></span><span class="bezel-screw bs-br"></span>
     <div class="bezel-label"><span>DISPLAY UNIT D-24</span><i></i><span>RASTER / 24 BAND</span></div>
-    <div class="bezel-spec">ACTIVE MATRIX VFD &middot; 30 Hz &mdash; 16 kHz</div>
+    <div class="bezel-spec">COLOR CRT &middot; 30 Hz &mdash; 16 kHz</div>
     <div class="vis-container">
       <canvas id="visCanvas" aria-label="Live 24-band frequency spectrum, waveform, phase scope and bass meter"></canvas>
       <div class="freq-legend" aria-hidden="true">
         <span>30Hz</span><span>60</span><span>120</span><span>250</span><span>500</span><span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16kHz</span>
       </div>
     </div>
+    <div class="bezel-mold" aria-hidden="true">VAW-80</div>
   </section>
 
   <footer class="control-deck" aria-label="Instrument specification">
@@ -427,12 +60,12 @@ i{font-style:normal}
       <span><em>RANGE</em><b>30 Hz &mdash; 16 kHz</b></span>
       <span><em>DISPLAY</em><b>24 BAND</b></span>
     </div>
-    <div class="deck-plate serial-plate" aria-label="Serial number VAW80-0417-F">
-      <span class="serial-label">SER. NO.</span><span class="serial-code">VAW80-0417-F</span><span class="barcode" aria-hidden="true"></span>
+    <div class="deck-plate serial-plate" aria-label="Property of VAW IT department. Serial number VAW80-0417-F">
+      <span class="serial-tag">PROPERTY OF VAW I.T.</span><span class="serial-code">VAW80-0417-F</span><span class="barcode" aria-hidden="true"></span>
     </div>
-    <div class="cal-sticker" aria-label="Calibrated April 2026">
+    <div class="cal-sticker" aria-label="Quality check passed, April 1996">
       <span class="cal-ring" aria-hidden="true">&#10003;</span>
-      <span class="cal-copy"><b>CALIBRATED</b><small>04 &middot; 2026</small></span>
+      <span class="cal-copy"><b>QA PASSED</b><small>04 &middot; 96</small></span>
     </div>
   </footer>
 </div>
@@ -445,61 +78,83 @@ i{font-style:normal}
   <div class="overlay-topline" aria-hidden="true">
     <span class="rule"></span>
     <span>Voyager Audio Works</span><i></i>
-    <span>Series 80 Field Instruments</span><i></i>
-    <span>Bench &amp; Field Series</span>
+    <span>Personal Spectrum System</span><i></i>
+    <span>Office Systems Div.</span>
     <span class="rule"></span>
   </div>
 
   <div class="center-branding">
     <div class="brand-lockup">
       <div class="exact-logo-frame" id="logoFrame">
-        <svg viewBox="0 0 120 120" role="img" aria-label="Voyager Audio Works emblem">
+        <svg viewBox="0 0 120 120" role="img" aria-label="Voyager Audio Works Nocturne emblem">
           <defs>
-            <radialGradient id="badgeFace" cx="38%" cy="28%" r="82%">
-              <stop offset="0" stop-color="#373b30"/><stop offset=".58" stop-color="#22251e"/><stop offset="1" stop-color="#121410"/>
-            </radialGradient>
-            <linearGradient id="badgeRing" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#e0bd7b"/><stop offset=".42" stop-color="#a67e48"/><stop offset=".7" stop-color="#cba463"/><stop offset="1" stop-color="#6e5029"/>
+            <linearGradient id="vawFrame" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#968b80"/><stop offset=".46" stop-color="#5d554f"/><stop offset="1" stop-color="#2a2423"/>
             </linearGradient>
-            <filter id="pulseGlow" x="-30%" y="-60%" width="160%" height="220%">
-              <feGaussianBlur stdDeviation="2.1" result="blur"/>
-              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            <linearGradient id="vawGlass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#27182a"/><stop offset=".55" stop-color="#160f1b"/><stop offset="1" stop-color="#09070b"/>
+            </linearGradient>
+            <linearGradient id="vawSun" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f8d28b"/><stop offset=".45" stop-color="#e8a172"/><stop offset=".76" stop-color="#d67899"/><stop offset="1" stop-color="#9a5ba0"/>
+            </linearGradient>
+            <clipPath id="vawSunClip"><circle cx="60" cy="52" r="22"/></clipPath>
+            <filter id="vawSunGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="1.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="vawPulseGlow" x="-20%" y="-80%" width="140%" height="260%">
+              <feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
             </filter>
           </defs>
-          <circle cx="60" cy="60" r="57.2" fill="#0d0f0c" stroke="#050604" stroke-width="1.6"/>
-          <circle cx="60" cy="60" r="54.2" fill="none" stroke="url(#badgeRing)" stroke-width="2.6"/>
-          <circle cx="60" cy="60" r="49.4" fill="url(#badgeFace)" stroke="#0a0b09" stroke-width="1.1"/>
-          <circle cx="60" cy="60" r="45.8" fill="none" stroke="#d2ad6c" stroke-opacity=".36" stroke-width=".9" stroke-dasharray="1.4 5.1"/>
-          <g stroke="#d6b174" stroke-width="1.15" stroke-linecap="round" opacity=".72">
-            <path d="M60 19v4.2"/>
-            <path d="M60 19v4.2" transform="rotate(30 60 60)"/><path d="M60 19v4.2" transform="rotate(60 60 60)"/>
-            <path d="M60 19v4.2" transform="rotate(90 60 60)"/><path d="M60 19v4.2" transform="rotate(120 60 60)"/>
-            <path d="M60 19v4.2" transform="rotate(150 60 60)"/><path d="M60 19v4.2" transform="rotate(180 60 60)"/>
-            <path d="M60 19v4.2" transform="rotate(210 60 60)"/><path d="M60 19v4.2" transform="rotate(240 60 60)"/>
-            <path d="M60 19v4.2" transform="rotate(270 60 60)"/><path d="M60 19v4.2" transform="rotate(300 60 60)"/>
-            <path d="M60 19v4.2" transform="rotate(330 60 60)"/>
+          <rect x="2" y="2" width="116" height="116" rx="24" fill="#171214"/>
+          <rect x="4" y="4" width="112" height="112" rx="22" fill="url(#vawFrame)" stroke="#0a0809" stroke-width="1.2"/>
+          <rect x="5.2" y="5.2" width="109.6" height="109.6" rx="20.8" fill="none" stroke="rgba(255,235,215,.22)" stroke-width=".9"/>
+          <rect x="11" y="11" width="98" height="98" rx="17" fill="url(#vawGlass)" stroke="#070509" stroke-width="2"/>
+          <rect x="13" y="13" width="94" height="94" rx="15" fill="none" stroke="rgba(255,232,208,.1)" stroke-width=".8"/>
+          <g clip-path="url(#vawSunClip)" filter="url(#vawSunGlow)">
+            <circle cx="60" cy="52" r="22" fill="url(#vawSun)"/>
+            <rect x="34" y="53" width="52" height="1.5" fill="#180f1c"/>
+            <rect x="34" y="57.5" width="52" height="1.9" fill="#180f1c"/>
+            <rect x="34" y="62.6" width="52" height="2.4" fill="#180f1c"/>
+            <rect x="34" y="68.4" width="52" height="2.9" fill="#180f1c"/>
           </g>
-          <path d="M59.9 8.8l5 8.6H55z" fill="#e4a640" stroke="#6f4a1d" stroke-width=".7"/>
-          <path d="M20 62h12.5l5.6-16.5 7 33.5 7-27.5 6.9 16.5 7.2-29 7.1 38 6.8-21 5.8 6H100" fill="none" stroke="#e4a640" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" filter="url(#pulseGlow)"/>
-          <circle cx="20" cy="62" r="1.8" fill="#f3d28e"/><circle cx="100" cy="62" r="1.8" fill="#f3d28e"/>
-          <text x="60" y="102.5" text-anchor="middle" font-family="'IBM Plex Mono',monospace" font-weight="600" font-size="6.6" letter-spacing="1.7" fill="#cfc7ac" opacity=".9">VAW &#183; 80</text>
+          <path d="M19 75H101" stroke="#e8b475" stroke-width="1" opacity=".65"/>
+          <g stroke="#7eb9b0" stroke-width=".9" opacity=".52" fill="none">
+            <path d="M22 83H98"/><path d="M28 91H92"/><path d="M36 99H84"/>
+            <path d="M60 77L23 100"/><path d="M60 77L41 100"/><path d="M60 77L79 100"/><path d="M60 77L97 100"/>
+          </g>
+          <text x="60" y="26.5" text-anchor="middle" font-family="VT323, monospace" font-size="10" letter-spacing="2" fill="#f1c58e" opacity=".92">VAW-80</text>
+          <text x="60" y="108.2" text-anchor="middle" font-family="'Barlow Condensed', sans-serif" font-weight="600" font-size="6.4" letter-spacing="2.2" fill="#dcbfae" opacity=".72">NOCTURNE</text>
+          <path d="M20 50h8l4-9 5 17 5-13 4 8 4-15 5 19 4-11 4 4h39" fill="none" stroke="#f6dfb8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" filter="url(#vawPulseGlow)"/>
+          <circle cx="20" cy="50" r="1.6" fill="#f6dfb8"/><circle cx="102" cy="50" r="1.6" fill="#f6dfb8"/>
         </svg>
       </div>
       <div class="brand-title-group">
         <div class="brand-main-title">Voyager</div>
         <div class="brand-sub-title">Audio Works</div>
       </div>
-      <div class="brand-copyright"><b>MODEL VAW-80</b> // FREQUENCY SPECTRUM ANALYZER</div>
+      <div class="brand-copyright"><b>MODEL VAW-80</b> // PERSONAL SPECTRUM SYSTEM</div>
     </div>
 
     <div class="start-prompt" id="start-prompt">[ tap screen to initialize ]</div>
 
+    <div class="phosphor-card" aria-hidden="true">
+      <div class="phosphor-head"><span>Phosphor Reference Card</span><i></i><b>CAL-80</b></div>
+      <div class="phosphor-row">
+        <span class="swatch" style="--sw:#403d68;--gl:rgba(100,96,176,.55)"><i></i><b>01 Violet Dusk</b><small>Floor &middot; 403D68</small></span>
+        <span class="swatch" style="--sw:#5a4682;--gl:rgba(126,94,180,.5)"><i></i><b>02 Faded Iris</b><small>Low &middot; 5A4682</small></span>
+        <span class="swatch" style="--sw:#88508a;--gl:rgba(176,96,176,.45)"><i></i><b>03 Mulberry</b><small>Low-mid &middot; 88508A</small></span>
+        <span class="swatch" style="--sw:#b65f8c;--gl:rgba(214,112,158,.45)"><i></i><b>04 Dust Rose</b><small>Mid &middot; B65F8C</small></span>
+        <span class="swatch" style="--sw:#d68a7f;--gl:rgba(232,146,128,.42)"><i></i><b>05 Cinder Peach</b><small>High &middot; D68A7F</small></span>
+        <span class="swatch" style="--sw:#f0bb7a;--gl:rgba(255,196,126,.5)"><i></i><b>06 Lumen Amber</b><small>Peak &middot; F0BB7A</small></span>
+      </div>
+    </div>
+
     <div class="boot-stage">
       <div class="boot-screen">
         <div class="boot-screen-head">
-          <span>POWER-ON SELF TEST</span>
+          <span>SYSTEM SELF TEST</span>
           <span id="welcome">Good Evening</span>
-          <span>VFD-24</span>
+          <span>CRT-24</span>
         </div>
         <canvas id="gaugeCanvas" aria-label="Self-test gauge"></canvas>
         <canvas id="bootCanvas" aria-label="Segment lamp test"></canvas>
@@ -517,7 +172,7 @@ i{font-style:normal}
       </div>
       <div class="boot-progress-bar"><div class="boot-progress-fill" id="progress-fill"></div></div>
     </div>
-    <div class="overlay-footline"><span class="foot-full">DOC. VAW-80 &middot; REV. C &middot; INTERNAL MIC INPUT &middot; 24-BAND REAL-TIME ANALYSIS &middot; 30 Hz&mdash;16 kHz</span><span class="foot-compact">DOC. VAW-80 &middot; REV. C &middot; 24-BAND &middot; 30 Hz&mdash;16 kHz</span></div>
+    <div class="overlay-footline"><span class="foot-full">DOC. VAW-80 &middot; REV. 2.4 &middot; INTERNAL MIC INPUT &middot; 24-BAND REAL-TIME ANALYSIS &middot; 30 Hz&mdash;16 kHz</span><span class="foot-compact">DOC. VAW-80 &middot; REV. 2.4 &middot; 24-BAND &middot; 30 Hz&mdash;16 kHz</span></div>
   </div>
 </div>
 
@@ -541,12 +196,21 @@ const FREQ_BOUNDS = Array.from({length:BARS}, (_, i) => {
   return [lo, hi];
 });
 
-// Industrial phosphor progression: olive-green at the floor, amber in the middle,
-// signal orange at the top. Peak caps use warm instrument ivory.
-const COLORS = ['#55663f','#6b7d49','#8e934e','#b99a4b','#d9a040','#e7733d'];
+// Nocturne phosphor ramp: deep violet at the floor, dusty rose through the middle,
+// warm amber at the top. Peak caps use hot instrument ivory.
+const COLORS = ['#403d68','#5a4682','#88508a','#b65f8c','#d68a7f','#f0bb7a'];
 const BLOCK_H = 3, BLOCK_GAP = 1.7, STEP = BLOCK_H + BLOCK_GAP;
 const UI_FONT = '"Barlow Condensed","Arial Narrow",sans-serif';
 const MONO_FONT = '"IBM Plex Mono",monospace';
+const PIXEL_FONT = '"VT323",monospace';
+
+// Offscreen layer for phosphor persistence on the live traces.
+const trail = document.createElement('canvas');
+const tctx = trail.getContext('2d');
+// Fixed seed so the dust on the tube glass never reshuffles between frames.
+function makeRng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const speckRng = makeRng(80417);
+const SPECKS = Array.from({ length: 64 }, () => ({ x: speckRng(), y: speckRng(), r: .35 + speckRng() * .75, a: .04 + speckRng() * .09 }));
 
 let audioCtx, analyser, dataArray, waveformArray, binRanges;
 let isInitialized = false, isBooting = false, micReady = false, bootRAF = 0, micStream = null;
@@ -560,31 +224,35 @@ function setupCanvas(c, cx) {
   c.width = Math.round(c._w * dpr); c.height = Math.round(c._h * dpr);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function resizeAll() { setupCanvas(canvas, ctx); setupCanvas(bootCanvas, bctx); setupCanvas(gaugeCanvas, gctx); }
+function resizeAll() {
+  setupCanvas(canvas, ctx); setupCanvas(bootCanvas, bctx); setupCanvas(gaugeCanvas, gctx);
+  trail.width = canvas.width; trail.height = canvas.height;
+  tctx.clearRect(0, 0, trail.width, trail.height);
+}
 window.addEventListener('resize', resizeAll);
 
 /* ---------- instrument panel renderer ---------- */
 function drawInstrumentPanel(cx, x, y, w, h, label) {
-  // Matte, recessed instrument wells with a fine phosphor raster and a machined bevel.
+  // Matte CRT wells: smoked plum glass, a faint phosphor raster and a chunky bevel.
   const g = cx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, '#0b0e09');
-  g.addColorStop(.48, '#0e110c');
-  g.addColorStop(1, '#070906');
+  g.addColorStop(0, '#0e0a0e');
+  g.addColorStop(.48, '#120c12');
+  g.addColorStop(1, '#080609');
   cx.fillStyle = g;
   cx.fillRect(x, y, w, h);
 
-  // Very faint horizontal raster lines give the wells a printed/phosphor texture.
-  cx.strokeStyle = 'rgba(198,190,158,.032)';
+  // Very faint horizontal raster lines give the wells a CRT texture.
+  cx.strokeStyle = 'rgba(238,208,188,.03)';
   cx.lineWidth = 1;
   cx.beginPath();
   for (let ly = y + 5.5; ly < y + h; ly += 5) { cx.moveTo(x + 1, ly); cx.lineTo(x + w - 1, ly); }
   cx.stroke();
 
-  // Top/left catches the light; bottom/right falls into shadow.
-  cx.strokeStyle = 'rgba(202,192,158,.2)';
+  // Top/left catches the tube light; bottom/right falls into shadow.
+  cx.strokeStyle = 'rgba(238,206,184,.18)';
   cx.lineWidth = 1;
   cx.strokeRect(x + .5, y + .5, w - 1, h - 1);
-  cx.strokeStyle = 'rgba(0,0,0,.78)';
+  cx.strokeStyle = 'rgba(0,0,0,.8)';
   cx.beginPath();
   cx.moveTo(x + 1, y + h - 1);
   cx.lineTo(x + w - 1, y + h - 1);
@@ -596,9 +264,9 @@ function drawInstrumentPanel(cx, x, y, w, h, label) {
     cx.font = '600 7px ' + UI_FONT;
     cx.textBaseline = 'alphabetic';
     cx.textAlign = 'left';
-    cx.fillStyle = 'rgba(213,206,178,.74)';
+    cx.fillStyle = 'rgba(236,214,194,.76)';
     cx.fillText(label, x + 8, y + 10);
-    cx.fillStyle = 'rgba(226,161,62,.78)';
+    cx.fillStyle = 'rgba(226,132,164,.86)';
     cx.fillRect(x + 8, y + 13, Math.min(26, w * .13), 1);
   }
 }
@@ -611,9 +279,9 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
   cx.clearRect(0, 0, w, h);
 
   const bg = cx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#0c100b');
-  bg.addColorStop(.55, '#090c08');
-  bg.addColorStop(1, '#050705');
+  bg.addColorStop(0, '#0f0b0f');
+  bg.addColorStop(.55, '#0b080c');
+  bg.addColorStop(1, '#060508');
   cx.fillStyle = bg;
   cx.fillRect(0, 0, w, h);
 
@@ -635,13 +303,13 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     drawInstrumentPanel(cx, padX, oscTop, avail, oscH, 'SIGNAL / TIME DOMAIN');
 
     // Main time-domain trace occupies the left side of the instrument well.
-    cx.strokeStyle = 'rgba(194,186,155,.25)';
+    cx.strokeStyle = 'rgba(232,202,180,.24)';
     cx.lineWidth = 1;
     cx.beginPath();
     cx.moveTo(traceLeft, midY);
     cx.lineTo(traceRight, midY);
     cx.stroke();
-    cx.strokeStyle = 'rgba(180,175,146,.13)';
+    cx.strokeStyle = 'rgba(232,202,180,.12)';
     cx.setLineDash([2, 5]);
     for (const yy of [oscTop + 19, oscTop + oscH - 6]) {
       cx.beginPath(); cx.moveTo(traceLeft, yy); cx.lineTo(traceRight, yy); cx.stroke();
@@ -659,66 +327,90 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     const rms = Math.sqrt(sumSq / waveform.length);
     const adaptiveGain = clamp(0.30 / (rms + 0.018), 1.5, 5.5);
     const sampleStep = Math.max(1, Math.floor(waveform.length / Math.max(1, traceW)));
-    cx.beginPath();
+    const tracePath = new Path2D();
     let first = true;
     for (let i = 0; i < waveform.length; i += sampleStep) {
       const raw = (waveform[i] - mean) / 128;
       const shaped = Math.tanh(raw * adaptiveGain * 2.15);
       const x = traceLeft + (i / (waveform.length - 1)) * traceW;
       const y = midY - shaped * amp;
-      if (first) { cx.moveTo(x, y); first = false; } else cx.lineTo(x, y);
+      if (first) { tracePath.moveTo(x, y); first = false; } else tracePath.lineTo(x, y);
     }
-    cx.lineJoin = 'round'; cx.lineCap = 'round';
-    cx.strokeStyle = 'rgba(226,161,62,.16)'; cx.lineWidth = 5; cx.stroke();
-    cx.strokeStyle = '#ecd08a'; cx.lineWidth = 1.25; cx.stroke();
 
     // Compact XY / Lissajous phase scope. A delayed copy of the mono input
     // supplies the second axis, producing a stable phase portrait from one mic.
     const xyY = oscTop + (oscH - xySize) / 2 + 1;
     drawInstrumentPanel(cx, xyX - 3, xyY - 3, xySize + 6, xySize + 6, '');
-    cx.fillStyle = 'rgba(213,206,178,.74)';
+    cx.fillStyle = 'rgba(236,214,194,.76)';
     cx.font = '600 5.8px ' + UI_FONT; cx.textAlign = 'left'; cx.textBaseline = 'top';
     cx.fillText('XY / PHASE', xyX + 2, xyY - 1);
     const inset = 5, plotX = xyX + inset, plotY = xyY + inset + 5;
     const plotSize = xySize - inset * 2 - 5, center = plotSize / 2;
-    cx.strokeStyle = 'rgba(194,186,155,.25)'; cx.lineWidth = 1;
+    cx.strokeStyle = 'rgba(232,202,180,.24)'; cx.lineWidth = 1;
     cx.strokeRect(plotX, plotY, plotSize, plotSize);
-    cx.strokeStyle = 'rgba(194,186,155,.2)';
+    cx.strokeStyle = 'rgba(232,202,180,.19)';
     cx.beginPath();
     cx.moveTo(plotX + center, plotY + 1); cx.lineTo(plotX + center, plotY + plotSize - 1);
     cx.moveTo(plotX + 1, plotY + center); cx.lineTo(plotX + plotSize - 1, plotY + center);
     cx.stroke();
     const delay = Math.max(8, Math.floor(waveform.length / 16));
-    cx.beginPath();
+    const xyPath = new Path2D();
     const stride = Math.max(1, Math.floor(waveform.length / 220));
     for (let i = delay; i < waveform.length; i += stride) {
       const xv = Math.tanh(((waveform[i] - mean) / 128) * adaptiveGain * 1.65);
       const yv = Math.tanh(((waveform[i - delay] - mean) / 128) * adaptiveGain * 1.65);
       const px = plotX + center + xv * (center - 2);
       const py = plotY + center - yv * (center - 2);
-      if (i === delay) cx.moveTo(px, py); else cx.lineTo(px, py);
+      if (i === delay) xyPath.moveTo(px, py); else xyPath.lineTo(px, py);
     }
+
+    // Phosphor persistence: fade the previous strokes on a ghost layer, add this
+    // frame, composite it back with additive light, then draw the crisp beam on top.
+    if (trail.width && trail.height) {
+      tctx.setTransform(1, 0, 0, 1, 0, 0);
+      tctx.globalCompositeOperation = 'destination-out';
+      tctx.fillStyle = 'rgba(0,0,0,.34)';
+      tctx.fillRect(0, 0, trail.width, trail.height);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.setTransform(trail.width / w, 0, 0, trail.width / w, 0, 0);
+      tctx.lineJoin = 'round'; tctx.lineCap = 'round';
+      tctx.strokeStyle = '#f2d8ae'; tctx.lineWidth = 1.25; tctx.stroke(tracePath);
+      tctx.strokeStyle = '#8ac5bb'; tctx.lineWidth = 1; tctx.stroke(xyPath);
+      cx.save();
+      cx.setTransform(1, 0, 0, 1, 0, 0);
+      cx.globalCompositeOperation = 'lighter';
+      cx.globalAlpha = .5;
+      cx.drawImage(trail, 0, 0);
+      cx.restore();
+    }
+
     cx.lineJoin = 'round'; cx.lineCap = 'round';
-    cx.strokeStyle = 'rgba(226,161,62,.2)'; cx.lineWidth = 3.2; cx.stroke();
-    cx.strokeStyle = '#e0aa5c'; cx.lineWidth = 1; cx.stroke();
+    cx.shadowColor = 'rgba(240,150,180,.7)'; cx.shadowBlur = 6;
+    cx.strokeStyle = 'rgba(232,128,162,.17)'; cx.lineWidth = 5; cx.stroke(tracePath);
+    cx.shadowBlur = 0;
+    cx.strokeStyle = '#f2d8ae'; cx.lineWidth = 1.25; cx.stroke(tracePath);
+    cx.shadowColor = 'rgba(126,185,176,.65)'; cx.shadowBlur = 6;
+    cx.strokeStyle = 'rgba(126,185,176,.2)'; cx.lineWidth = 3.2; cx.stroke(xyPath);
+    cx.shadowBlur = 0;
+    cx.strokeStyle = '#8ac5bb'; cx.lineWidth = 1; cx.stroke(xyPath);
 
     const bassY = oscTop + oscH + 8, bassH = 12;
     drawInstrumentPanel(cx, padX, bassY - 3, avail, 31, 'LOW / BASS ENERGY');
     const meterX = padX + 7, meterW = avail - 14;
-    cx.fillStyle = 'rgba(58,62,44,.62)'; cx.fillRect(meterX, bassY + 11, meterW, bassH);
-    cx.strokeStyle = 'rgba(196,188,156,.26)'; cx.strokeRect(meterX + .5, bassY + 11.5, meterW - 1, bassH - 1);
-    cx.strokeStyle = 'rgba(206,198,165,.28)'; cx.lineWidth = 1;
+    cx.fillStyle = 'rgba(54,40,58,.64)'; cx.fillRect(meterX, bassY + 11, meterW, bassH);
+    cx.strokeStyle = 'rgba(232,202,180,.25)'; cx.strokeRect(meterX + .5, bassY + 11.5, meterW - 1, bassH - 1);
+    cx.strokeStyle = 'rgba(238,208,186,.28)'; cx.lineWidth = 1;
     for (let i = 1; i < 8; i++) {
       const tx = meterX + meterW * i / 8;
       cx.beginPath(); cx.moveTo(tx, bassY + 8); cx.lineTo(tx, bassY + 10); cx.stroke();
     }
     const level = clamp(bassLevel), fillW = Math.max(0, (meterW - 2) * level);
     const bassGrad = cx.createLinearGradient(meterX, 0, meterX + meterW, 0);
-    bassGrad.addColorStop(0, '#5b6c43'); bassGrad.addColorStop(.58, '#ab964c'); bassGrad.addColorStop(1, '#de7a3e');
+    bassGrad.addColorStop(0, '#5b4c83'); bassGrad.addColorStop(.58, '#b1608c'); bassGrad.addColorStop(1, '#e9b174');
     cx.fillStyle = bassGrad;
     if (fillW > 0) cx.fillRect(meterX + 1, bassY + 12, fillW, bassH - 2);
     // LED-style segmentation over the bar.
-    cx.fillStyle = 'rgba(8,10,7,.5)';
+    cx.fillStyle = 'rgba(8,6,9,.5)';
     for (let i = 1; i < 16; i++) cx.fillRect(meterX + meterW * i / 16, bassY + 12, 1, bassH - 2);
     spectrumTop = bassY + 35;
     baseY = h - 18;
@@ -731,6 +423,18 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
   drawInstrumentPanel(cx, padX, panelY, avail, panelH, '24-BAND FREQUENCY SPECTRUM');
 
   const maxH = Math.max(8, baseY - top);
+
+  // Dotted graticule lines across the spectrum well, like a bench analyzer graticule.
+  cx.save();
+  cx.strokeStyle = 'rgba(232,200,180,.13)';
+  cx.lineWidth = 1;
+  cx.setLineDash([1.5, 4]);
+  for (let g = 1; g <= 4; g++) {
+    const gy = Math.round(baseY - maxH * g / 4) + .5;
+    cx.beginPath(); cx.moveTo(padX + 4, gy); cx.lineTo(padX + avail - 4, gy); cx.stroke();
+  }
+  cx.restore();
+
   const gap = Math.max(1, Math.floor(avail * .006));
   const bw = Math.max(1.5, (avail - gap * (BARS - 1)) / BARS);
   const maxSeg = Math.max(1, Math.floor(maxH / STEP));
@@ -756,32 +460,49 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     x += bw + gap;
   }
 
-  cx.fillStyle = 'rgba(192,184,152,.09)';
+  cx.fillStyle = 'rgba(232,200,182,.075)';
   cx.fill(ghost);
-  cx.fillStyle = 'rgba(236,170,76,.11)';
+  cx.shadowColor = 'rgba(232,120,160,.6)';
+  cx.shadowBlur = 8;
+  cx.fillStyle = 'rgba(236,132,166,.15)';
   cx.fill(glow);
+  cx.shadowColor = 'rgba(255,214,150,.65)';
+  cx.shadowBlur = 6;
   COLORS.forEach((col, i) => { cx.fillStyle = col; cx.fill(paths[i]); });
-  cx.fillStyle = '#f1ddb0';
+  cx.fillStyle = '#ffe3b3';
   cx.fill(caps);
+  cx.shadowBlur = 0;
 
   if (live) {
-    cx.fillStyle = 'rgba(198,190,158,.36)';
+    cx.fillStyle = 'rgba(232,202,180,.34)';
     cx.fillRect(padX + 5, baseY + 4, avail - 10, 1);
+  }
+
+  // Worn tube glass: light falloff in the well, fine dust specks and a faint raster.
+  const tube = cx.createLinearGradient(0, panelY, 0, panelY + panelH);
+  tube.addColorStop(0, 'rgba(255,240,220,.03)');
+  tube.addColorStop(.4, 'rgba(0,0,0,0)');
+  tube.addColorStop(1, 'rgba(0,0,0,.2)');
+  cx.fillStyle = tube;
+  cx.fillRect(padX + 1, panelY + 1, avail - 2, panelH - 2);
+  for (const sp of SPECKS) {
+    cx.fillStyle = 'rgba(242,222,200,' + sp.a.toFixed(3) + ')';
+    cx.fillRect(sp.x * w, sp.y * h, sp.r, sp.r);
   }
 }
 
 /* ---------- boot sequence: night-noir VIP sedan welcome (7s) ---------- */
 const DUR = 7000;
 const LOG = [
-  [300,  'VAW-80 FIRMWARE 2.4',    'OK'],
+  [300,  'VAW-80 BIOS v2.4',       'OK'],
   [1100, 'MIC BUS HANDSHAKE',      'LOCK'],
-  [1900, 'ANALOG STAGE WARM-UP',   'OK'],
+  [1900, 'CRT FILAMENT WARM-UP',   'OK'],
   [2800, 'CABIN ACOUSTIC PROFILE', 'FLAT'],
   [3800, '2048-PT FFT / 24 BAND',  'OK'],
-  [4800, 'VFD SEGMENT TEST',       'RUN'],
+  [4800, 'CRT PHOSPHOR TEST',      'RUN'],
   [5900, 'ALL SYSTEMS',            'NOMINAL']
 ];
-const STAGES = [[0,'COLD_START'],[15,'WARMING_TUBES'],[30,'GAUGE_SELF_CHECK'],[55,'SIGNAL_PATH_OK'],[78,'SEGMENT_TEST'],[93,'ALL_SYSTEMS_GO'],[100,'SYSTEM_ONLINE']];
+const STAGES = [[0,'COLD_START'],[15,'WARMING_CRT'],[30,'GAUGE_SELF_CHECK'],[55,'SIGNAL_PATH_OK'],[78,'SEGMENT_TEST'],[93,'ALL_SYSTEMS_GO'],[100,'SYSTEM_ONLINE']];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = x => x * x * (3 - 2 * x);
 
@@ -791,17 +512,17 @@ function drawGauge(t) {
   g.clearRect(0, 0, w, h);
   const cx = w / 2, cy = h - 8, R = Math.min(h - 14, w * 0.36), N = 31;
   const lit = clamp((t - 900) / 1100) * N;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '500 7px ' + MONO_FONT;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 12px ' + PIXEL_FONT;
   for (let i = 0; i < N; i++) {
     const f = i / (N - 1), a = Math.PI + f * Math.PI, major = i % 5 === 0;
-    const col = f > .86 ? '#d86a3c' : f > .68 ? '#e2a13e' : '#aeb66a';
+    const col = f > .86 ? '#e080a0' : f > .68 ? '#e6b16d' : '#82bdb2';
     const on = i < lit;
     const cos = Math.cos(a), sin = Math.sin(a), r1 = R - (major ? 11 : 6);
-    g.strokeStyle = on ? col : 'rgba(150,142,104,.2)';
+    g.strokeStyle = on ? col : 'rgba(196,170,160,.18)';
     g.lineWidth = major ? 2 : 1;
     g.shadowColor = col; g.shadowBlur = on ? 6 : 0;
     g.beginPath(); g.moveTo(cx + cos * r1, cy + sin * r1); g.lineTo(cx + cos * R, cy + sin * R); g.stroke();
-    if (major && on) { g.shadowBlur = 0; g.fillStyle = 'rgba(236,220,178,.72)'; g.fillText(i / 5, cx + cos * (R - 20), cy + sin * (R - 20)); }
+    if (major && on) { g.shadowBlur = 0; g.fillStyle = 'rgba(244,222,192,.75)'; g.fillText(i / 5, cx + cos * (R - 20), cy + sin * (R - 20)); }
   }
   if (t > 800) {
     let v;
@@ -810,9 +531,9 @@ function drawGauge(t) {
     else if (t < 5200) v = 0.78 - 0.64 * smooth((t - 3900) / 1300);
     else v = 0.14;
     const a = Math.PI + v * Math.PI, cos = Math.cos(a), sin = Math.sin(a);
-    g.strokeStyle = '#eea443'; g.shadowColor = '#e2a13e'; g.shadowBlur = 8; g.lineWidth = 2;
+    g.strokeStyle = '#f2d39e'; g.shadowColor = '#e27fa4'; g.shadowBlur = 8; g.lineWidth = 2;
     g.beginPath(); g.moveTo(cx + cos * 8, cy + sin * 8); g.lineTo(cx + cos * (R - 3), cy + sin * (R - 3)); g.stroke();
-    g.fillStyle = '#e7dfc7'; g.shadowColor = '#e2a13e'; g.shadowBlur = 4; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill();
+    g.fillStyle = '#f1d9b9'; g.shadowColor = '#e27fa4'; g.shadowBlur = 4; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill();
   }
   g.shadowBlur = 0;
 }
@@ -822,10 +543,10 @@ function bootFrame(t0) {
     const t = now - t0;
     bootRAF = requestAnimationFrame(loop);
 
-    // logo: power-cycle dip, then slow fade up and a breathing amber glow
+    // logo: power-cycle dip, then slow fade up and a breathing rose/amber glow
     logoFrame.style.opacity = t < 300 ? 1 - 0.95 * (t / 300) : 0.05 + 0.95 * smooth(clamp((t - 300) / 1500));
     const br = 0.5 + 0.5 * Math.sin(t * 0.0015);
-    logoFrame.style.filter = `drop-shadow(0 8px 12px rgba(0,0,0,.55)) drop-shadow(0 0 ${10 + 4 * br}px rgba(226,161,62,${0.10 + 0.04 * br}))`;
+    logoFrame.style.filter = `drop-shadow(0 10px 14px rgba(0,0,0,.6)) drop-shadow(0 0 ${10 + 4 * br}px rgba(232,128,162,${0.12 + 0.05 * br}))`;
 
     // No sweeping streaks: the startup readout remains calm and legible.
     $('streak').style.opacity = 0;
@@ -867,6 +588,7 @@ function bootFrame(t0) {
 function finishBoot() {
   if (audioCtx.state !== 'running') audioCtx.resume();
   heights.fill(0); peaks.fill(0);
+  tctx.clearRect(0, 0, trail.width, trail.height);
   $('sys-status').textContent = 'SYS_ON';
   // Clean handoff: no full-screen flash.
   setTimeout(() => {
