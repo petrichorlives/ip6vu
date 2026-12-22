@@ -46,6 +46,7 @@
     <div class="bezel-spec">COLOR CRT &middot; 30 Hz &mdash; 16 kHz</div>
     <div class="vis-container">
       <canvas id="visCanvas" aria-label="Live 24-band frequency spectrum, waveform, phase scope and bass meter"></canvas>
+      <i class="crt-hum" aria-hidden="true"></i>
       <div class="freq-legend" aria-hidden="true">
         <span>30Hz</span><span>60</span><span>120</span><span>250</span><span>500</span><span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16kHz</span>
       </div>
@@ -159,6 +160,7 @@
         <canvas id="gaugeCanvas" aria-label="Self-test gauge"></canvas>
         <canvas id="bootCanvas" aria-label="Segment lamp test"></canvas>
         <div id="bootLog" aria-live="polite"></div>
+        <i class="crt-hum crt-hum-boot" aria-hidden="true"></i>
       </div>
     </div>
   </div>
@@ -182,6 +184,7 @@ const canvas = $('visCanvas'), ctx = canvas.getContext('2d');
 const bootCanvas = $('bootCanvas'), bctx = bootCanvas.getContext('2d');
 const gaugeCanvas = $('gaugeCanvas'), gctx = gaugeCanvas.getContext('2d');
 const overlay = $('overlay'), chassis = $('chassis'), logoFrame = $('logoFrame');
+const bootLogEl = $('bootLog'), welcomeEl = $('welcome'), progressEl = $('progress-fill'), pctEl = $('pct-display'), statusEl = $('status-line');
 
 function updateClock() { $('time-display').textContent = new Date().toTimeString().split(' ')[0]; }
 updateClock();
@@ -218,16 +221,27 @@ let isInitialized = false, isBooting = false, micReady = false, bootRAF = 0, mic
 const heights = new Float32Array(BARS), peaks = new Float32Array(BARS), peakTimers = new Float32Array(BARS), prevTarget = new Float32Array(BARS);
 
 /* ---------- canvas helpers (retina-aware) ---------- */
+// Backing-store density: cap at 2x (crisp traces, fewer pixels on 3x screens).
+// animate() lowers it in 0.5 steps if the device cannot keep up.
+let pixelCap = Math.min(window.devicePixelRatio || 1, 2);
 function setupCanvas(c, cx) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const dpr = pixelCap;
   c._w = c.clientWidth; c._h = c.clientHeight;
   c.width = Math.round(c._w * dpr); c.height = Math.round(c._h * dpr);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function resizeAll() {
+function sizeAll() {
   setupCanvas(canvas, ctx); setupCanvas(bootCanvas, bctx); setupCanvas(gaugeCanvas, gctx);
-  trail.width = canvas.width; trail.height = canvas.height;
+  // The phosphor ghost layer is soft by nature, so it renders at half resolution.
+  const tw = Math.max(1, Math.round(canvas.width * .5)), th = Math.max(1, Math.round(canvas.height * .5));
+  if (trail.width !== tw || trail.height !== th) { trail.width = tw; trail.height = th; }
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
   tctx.clearRect(0, 0, trail.width, trail.height);
+}
+function resizeAll() {
+  pixelCap = Math.min(window.devicePixelRatio || 1, 2);
+  perfEma = 16.7; perfWarm = 0;
+  sizeAll();
 }
 window.addEventListener('resize', resizeAll);
 
@@ -271,6 +285,23 @@ function drawInstrumentPanel(cx, x, y, w, h, label) {
   }
 }
 
+/* Cached static chrome. The panel wells, labels, graticule and glass overlays do
+   not change between frames, so draw them once per size into offscreen layers.
+   Each frame then paints only the live trace, bars and meter. */
+const sceneCache = new Map();
+function getScene(c, live, build) {
+  const key = (live ? 'L' : 'B') + c.width + 'x' + c.height;
+  let entry = sceneCache.get(c);
+  if (!entry || entry.key !== key) {
+    entry = { key, base: document.createElement('canvas'), glass: document.createElement('canvas') };
+    entry.base.width = entry.glass.width = c.width;
+    entry.base.height = entry.glass.height = c.height;
+    build(entry.base.getContext('2d'), entry.glass.getContext('2d'));
+    sceneCache.set(c, entry);
+  }
+  return entry;
+}
+
 /* Shared renderer.
    Boot mode intentionally draws only the lamp-test spectrum. The live-only
    time-domain trace, phase scope and bass meter are enabled after boot. */
@@ -278,44 +309,130 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
   const w = c._w, h = c._h;
   cx.clearRect(0, 0, w, h);
 
-  const bg = cx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#0f0b0f');
-  bg.addColorStop(.55, '#0b080c');
-  bg.addColorStop(1, '#060508');
-  cx.fillStyle = bg;
-  cx.fillRect(0, 0, w, h);
-
   const padX = 8;
   const avail = Math.max(1, w - padX * 2);
-  let spectrumTop = 5;
-  let baseY = h - 5;
+  const hasOsc = !!(live && waveform);
+  const oscTop = 5;
+  const oscH = clamp(h * .235, 48, 116);
+  const xySize = Math.min(oscH - 8, Math.max(42, avail * .27));
+  const xyX = padX + avail - xySize - 7;
+  const traceLeft = padX + 7;
+  const traceRight = xyX - 10;
+  const traceW = Math.max(24, traceRight - traceLeft);
+  const midY = oscTop + oscH * .55;
+  const amp = oscH * .34;
+  const xyY = oscTop + (oscH - xySize) / 2 + 1;
+  const bassY = oscTop + oscH + 8, bassH = 12;
+  const baseY = hasOsc ? h - 18 : h - 5;
+  const top = hasOsc ? Math.min(bassY + 35, baseY - 28) : 18;
+  const panelY = top - 14;
+  const panelH = Math.max(24, baseY - top + 22);
+  const maxH = Math.max(8, baseY - top);
+  const meterX = padX + 7, meterW = avail - 14;
 
-  if (live && waveform) {
-    const oscTop = 5;
-    const oscH = clamp(h * .235, 48, 116);
-    const xySize = Math.min(oscH - 8, Math.max(42, avail * .27));
-    const xyX = padX + avail - xySize - 7;
-    const traceLeft = padX + 7;
-    const traceRight = xyX - 10;
-    const traceW = Math.max(24, traceRight - traceLeft);
-    const midY = oscTop + oscH * .55;
-    const amp = oscH * .34;
-    drawInstrumentPanel(cx, padX, oscTop, avail, oscH, 'SIGNAL / TIME DOMAIN');
+  const scene = getScene(c, hasOsc, (bx, gx) => {
+    bx.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
+    gx.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
 
-    // Main time-domain trace occupies the left side of the instrument well.
-    cx.strokeStyle = 'rgba(232,202,180,.24)';
-    cx.lineWidth = 1;
-    cx.beginPath();
-    cx.moveTo(traceLeft, midY);
-    cx.lineTo(traceRight, midY);
-    cx.stroke();
-    cx.strokeStyle = 'rgba(232,202,180,.12)';
-    cx.setLineDash([2, 5]);
-    for (const yy of [oscTop + 19, oscTop + oscH - 6]) {
-      cx.beginPath(); cx.moveTo(traceLeft, yy); cx.lineTo(traceRight, yy); cx.stroke();
+    const bg = bx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#0f0b0f');
+    bg.addColorStop(.55, '#0b080c');
+    bg.addColorStop(1, '#060508');
+    bx.fillStyle = bg;
+    bx.fillRect(0, 0, w, h);
+
+    if (hasOsc) {
+      drawInstrumentPanel(bx, padX, oscTop, avail, oscH, 'SIGNAL / TIME DOMAIN');
+      // Main time-domain trace occupies the left side of the instrument well.
+      bx.strokeStyle = 'rgba(232,202,180,.24)';
+      bx.lineWidth = 1;
+      bx.beginPath();
+      bx.moveTo(traceLeft, midY);
+      bx.lineTo(traceRight, midY);
+      bx.stroke();
+      bx.strokeStyle = 'rgba(232,202,180,.12)';
+      bx.setLineDash([2, 5]);
+      for (const yy of [oscTop + 19, oscTop + oscH - 6]) {
+        bx.beginPath(); bx.moveTo(traceLeft, yy); bx.lineTo(traceRight, yy); bx.stroke();
+      }
+      bx.setLineDash([]);
+
+      // Compact XY / Lissajous phase scope: static well, label and crosshair.
+      drawInstrumentPanel(bx, xyX - 3, xyY - 3, xySize + 6, xySize + 6, '');
+      bx.fillStyle = 'rgba(236,214,194,.76)';
+      bx.font = '600 5.8px ' + UI_FONT; bx.textAlign = 'left'; bx.textBaseline = 'top';
+      bx.fillText('XY / PHASE', xyX + 2, xyY - 1);
+      const inset = 5, plotX = xyX + inset, plotY = xyY + inset + 5;
+      const plotSize = xySize - inset * 2 - 5, center = plotSize / 2;
+      bx.strokeStyle = 'rgba(232,202,180,.24)'; bx.lineWidth = 1;
+      bx.strokeRect(plotX, plotY, plotSize, plotSize);
+      bx.strokeStyle = 'rgba(232,202,180,.19)';
+      bx.beginPath();
+      bx.moveTo(plotX + center, plotY + 1); bx.lineTo(plotX + center, plotY + plotSize - 1);
+      bx.moveTo(plotX + 1, plotY + center); bx.lineTo(plotX + plotSize - 1, plotY + center);
+      bx.stroke();
+
+      drawInstrumentPanel(bx, padX, bassY - 3, avail, 31, 'LOW / BASS ENERGY');
+      bx.fillStyle = 'rgba(54,40,58,.64)'; bx.fillRect(meterX, bassY + 11, meterW, bassH);
+      bx.strokeStyle = 'rgba(232,202,180,.25)'; bx.strokeRect(meterX + .5, bassY + 11.5, meterW - 1, bassH - 1);
+      bx.strokeStyle = 'rgba(238,208,186,.28)'; bx.lineWidth = 1;
+      for (let i = 1; i < 8; i++) {
+        const tx = meterX + meterW * i / 8;
+        bx.beginPath(); bx.moveTo(tx, bassY + 8); bx.lineTo(tx, bassY + 10); bx.stroke();
+      }
     }
-    cx.setLineDash([]);
 
+    // Recessed well for the 24-band segmented spectrum.
+    drawInstrumentPanel(bx, padX, panelY, avail, panelH, '24-BAND FREQUENCY SPECTRUM');
+
+    // Dotted graticule lines across the spectrum well, like a bench analyzer graticule.
+    bx.save();
+    bx.strokeStyle = 'rgba(232,200,180,.13)';
+    bx.lineWidth = 1;
+    bx.setLineDash([1.5, 4]);
+    for (let g = 1; g <= 4; g++) {
+      const gy = Math.round(baseY - maxH * g / 4) + .5;
+      bx.beginPath(); bx.moveTo(padX + 4, gy); bx.lineTo(padX + avail - 4, gy); bx.stroke();
+    }
+    bx.restore();
+
+    if (live) {
+      bx.fillStyle = 'rgba(232,202,180,.34)';
+      bx.fillRect(padX + 5, baseY + 4, avail - 10, 1);
+    }
+
+    // Glass layer: light falloff in the well and fine tube dust over everything.
+    const tube = gx.createLinearGradient(0, panelY, 0, panelY + panelH);
+    tube.addColorStop(0, 'rgba(255,240,220,.03)');
+    tube.addColorStop(.4, 'rgba(0,0,0,0)');
+    tube.addColorStop(1, 'rgba(0,0,0,.2)');
+    gx.fillStyle = tube;
+    gx.fillRect(padX + 1, panelY + 1, avail - 2, panelH - 2);
+    if (hasOsc) {
+      // LED-style segmentation over the bass bar.
+      gx.fillStyle = 'rgba(8,6,9,.5)';
+      for (let i = 1; i < 16; i++) gx.fillRect(meterX + meterW * i / 16, bassY + 12, 1, bassH - 2);
+    }
+    gx.fillStyle = 'rgba(242,222,200,.13)';
+    for (const sp of SPECKS) {
+      gx.globalAlpha = clamp(sp.a / .13);
+      gx.fillRect(sp.x * w, sp.y * h, sp.r, sp.r);
+    }
+    gx.globalAlpha = 1;
+  });
+
+  // Blit cached layers in device pixels (no resampling).
+  const blitLayer = layer => {
+    cx.save();
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.globalAlpha = 1;
+    cx.globalCompositeOperation = 'source-over';
+    cx.drawImage(layer, 0, 0);
+    cx.restore();
+  };
+  blitLayer(scene.base);
+
+  if (hasOsc) {
     let mean = 0;
     for (let i = 0; i < waveform.length; i++) mean += waveform[i];
     mean /= waveform.length;
@@ -339,20 +456,8 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
 
     // Compact XY / Lissajous phase scope. A delayed copy of the mono input
     // supplies the second axis, producing a stable phase portrait from one mic.
-    const xyY = oscTop + (oscH - xySize) / 2 + 1;
-    drawInstrumentPanel(cx, xyX - 3, xyY - 3, xySize + 6, xySize + 6, '');
-    cx.fillStyle = 'rgba(236,214,194,.76)';
-    cx.font = '600 5.8px ' + UI_FONT; cx.textAlign = 'left'; cx.textBaseline = 'top';
-    cx.fillText('XY / PHASE', xyX + 2, xyY - 1);
     const inset = 5, plotX = xyX + inset, plotY = xyY + inset + 5;
     const plotSize = xySize - inset * 2 - 5, center = plotSize / 2;
-    cx.strokeStyle = 'rgba(232,202,180,.24)'; cx.lineWidth = 1;
-    cx.strokeRect(plotX, plotY, plotSize, plotSize);
-    cx.strokeStyle = 'rgba(232,202,180,.19)';
-    cx.beginPath();
-    cx.moveTo(plotX + center, plotY + 1); cx.lineTo(plotX + center, plotY + plotSize - 1);
-    cx.moveTo(plotX + 1, plotY + center); cx.lineTo(plotX + plotSize - 1, plotY + center);
-    cx.stroke();
     const delay = Math.max(8, Math.floor(waveform.length / 16));
     const xyPath = new Path2D();
     const stride = Math.max(1, Math.floor(waveform.length / 220));
@@ -364,76 +469,43 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
       if (i === delay) xyPath.moveTo(px, py); else xyPath.lineTo(px, py);
     }
 
-    // Phosphor persistence: fade the previous strokes on a ghost layer, add this
-    // frame, composite it back with additive light, then draw the crisp beam on top.
+    // Phosphor persistence: fade the ghost layer at half resolution (soft by
+    // nature, 4x cheaper), add this frame, composite additively, then draw the
+    // crisp beam on top.
     if (trail.width && trail.height) {
       tctx.setTransform(1, 0, 0, 1, 0, 0);
       tctx.globalCompositeOperation = 'destination-out';
       tctx.fillStyle = 'rgba(0,0,0,.34)';
       tctx.fillRect(0, 0, trail.width, trail.height);
       tctx.globalCompositeOperation = 'source-over';
-      tctx.setTransform(trail.width / w, 0, 0, trail.width / w, 0, 0);
+      tctx.setTransform(trail.width / w, 0, 0, trail.height / h, 0, 0);
       tctx.lineJoin = 'round'; tctx.lineCap = 'round';
-      tctx.strokeStyle = '#f2d8ae'; tctx.lineWidth = 1.25; tctx.stroke(tracePath);
-      tctx.strokeStyle = '#8ac5bb'; tctx.lineWidth = 1; tctx.stroke(xyPath);
+      tctx.strokeStyle = '#f2d8ae'; tctx.lineWidth = 1.6; tctx.stroke(tracePath);
+      tctx.strokeStyle = '#8ac5bb'; tctx.lineWidth = 1.4; tctx.stroke(xyPath);
       cx.save();
       cx.setTransform(1, 0, 0, 1, 0, 0);
       cx.globalCompositeOperation = 'lighter';
       cx.globalAlpha = .5;
-      cx.drawImage(trail, 0, 0);
+      cx.drawImage(trail, 0, 0, c.width, c.height);
       cx.restore();
     }
 
+    // Soft bloom from layered wide strokes: no canvas shadow blur in the hot path.
     cx.lineJoin = 'round'; cx.lineCap = 'round';
-    cx.shadowColor = 'rgba(240,150,180,.7)'; cx.shadowBlur = 6;
-    cx.strokeStyle = 'rgba(232,128,162,.17)'; cx.lineWidth = 5; cx.stroke(tracePath);
-    cx.shadowBlur = 0;
+    cx.strokeStyle = 'rgba(232,128,162,.1)'; cx.lineWidth = 7; cx.stroke(tracePath);
+    cx.strokeStyle = 'rgba(232,128,162,.18)'; cx.lineWidth = 3.6; cx.stroke(tracePath);
     cx.strokeStyle = '#f2d8ae'; cx.lineWidth = 1.25; cx.stroke(tracePath);
-    cx.shadowColor = 'rgba(126,185,176,.65)'; cx.shadowBlur = 6;
-    cx.strokeStyle = 'rgba(126,185,176,.2)'; cx.lineWidth = 3.2; cx.stroke(xyPath);
-    cx.shadowBlur = 0;
+    cx.strokeStyle = 'rgba(126,185,176,.12)'; cx.lineWidth = 6; cx.stroke(xyPath);
+    cx.strokeStyle = 'rgba(126,185,176,.24)'; cx.lineWidth = 3; cx.stroke(xyPath);
     cx.strokeStyle = '#8ac5bb'; cx.lineWidth = 1; cx.stroke(xyPath);
 
-    const bassY = oscTop + oscH + 8, bassH = 12;
-    drawInstrumentPanel(cx, padX, bassY - 3, avail, 31, 'LOW / BASS ENERGY');
-    const meterX = padX + 7, meterW = avail - 14;
-    cx.fillStyle = 'rgba(54,40,58,.64)'; cx.fillRect(meterX, bassY + 11, meterW, bassH);
-    cx.strokeStyle = 'rgba(232,202,180,.25)'; cx.strokeRect(meterX + .5, bassY + 11.5, meterW - 1, bassH - 1);
-    cx.strokeStyle = 'rgba(238,208,186,.28)'; cx.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
-      const tx = meterX + meterW * i / 8;
-      cx.beginPath(); cx.moveTo(tx, bassY + 8); cx.lineTo(tx, bassY + 10); cx.stroke();
-    }
+    // Bass meter fill. The recess and LED segments live in the cached layers.
     const level = clamp(bassLevel), fillW = Math.max(0, (meterW - 2) * level);
     const bassGrad = cx.createLinearGradient(meterX, 0, meterX + meterW, 0);
     bassGrad.addColorStop(0, '#5b4c83'); bassGrad.addColorStop(.58, '#b1608c'); bassGrad.addColorStop(1, '#e9b174');
     cx.fillStyle = bassGrad;
     if (fillW > 0) cx.fillRect(meterX + 1, bassY + 12, fillW, bassH - 2);
-    // LED-style segmentation over the bar.
-    cx.fillStyle = 'rgba(8,6,9,.5)';
-    for (let i = 1; i < 16; i++) cx.fillRect(meterX + meterW * i / 16, bassY + 12, 1, bassH - 2);
-    spectrumTop = bassY + 35;
-    baseY = h - 18;
   }
-
-  // Separate recessed well for the 24-band segmented spectrum.
-  const top = live && waveform ? Math.min(spectrumTop, baseY - 28) : 18;
-  const panelY = top - 14;
-  const panelH = Math.max(24, baseY - top + 22);
-  drawInstrumentPanel(cx, padX, panelY, avail, panelH, '24-BAND FREQUENCY SPECTRUM');
-
-  const maxH = Math.max(8, baseY - top);
-
-  // Dotted graticule lines across the spectrum well, like a bench analyzer graticule.
-  cx.save();
-  cx.strokeStyle = 'rgba(232,200,180,.13)';
-  cx.lineWidth = 1;
-  cx.setLineDash([1.5, 4]);
-  for (let g = 1; g <= 4; g++) {
-    const gy = Math.round(baseY - maxH * g / 4) + .5;
-    cx.beginPath(); cx.moveTo(padX + 4, gy); cx.lineTo(padX + avail - 4, gy); cx.stroke();
-  }
-  cx.restore();
 
   const gap = Math.max(1, Math.floor(avail * .006));
   const bw = Math.max(1.5, (avail - gap * (BARS - 1)) / BARS);
@@ -441,7 +513,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
 
   const ghost = new Path2D();
   const paths = COLORS.map(() => new Path2D());
-  const glow = new Path2D(), caps = new Path2D();
+  const glow = new Path2D(), caps = new Path2D(), capGlow = new Path2D();
   let x = padX + 1;
 
   for (let i = 0; i < BARS; i++) {
@@ -456,39 +528,29 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
       const ty = baseY - (active - 1) * STEP;
       glow.rect(x - 1, ty - 2, bw + 2, BLOCK_H + 4);
     }
-    if (pks[i] > 2) caps.rect(x, baseY - Math.min(maxH, pks[i]), bw, 1.5);
+    if (pks[i] > 2) {
+      const cy = baseY - Math.min(maxH, pks[i]);
+      caps.rect(x, cy, bw, 1.5);
+      capGlow.rect(x - 1, cy - 1.6, bw + 2, 4.6);
+    }
     x += bw + gap;
   }
 
   cx.fillStyle = 'rgba(232,200,182,.075)';
   cx.fill(ghost);
+  // One blurred pass gives the bars their halo; color fills and caps stay crisp.
   cx.shadowColor = 'rgba(232,120,160,.6)';
-  cx.shadowBlur = 8;
+  cx.shadowBlur = 6;
   cx.fillStyle = 'rgba(236,132,166,.15)';
   cx.fill(glow);
-  cx.shadowColor = 'rgba(255,214,150,.65)';
-  cx.shadowBlur = 6;
+  cx.shadowBlur = 0;
+  cx.fillStyle = 'rgba(255,206,140,.16)';
+  cx.fill(capGlow);
   COLORS.forEach((col, i) => { cx.fillStyle = col; cx.fill(paths[i]); });
   cx.fillStyle = '#ffe3b3';
   cx.fill(caps);
-  cx.shadowBlur = 0;
 
-  if (live) {
-    cx.fillStyle = 'rgba(232,202,180,.34)';
-    cx.fillRect(padX + 5, baseY + 4, avail - 10, 1);
-  }
-
-  // Worn tube glass: light falloff in the well, fine dust specks and a faint raster.
-  const tube = cx.createLinearGradient(0, panelY, 0, panelY + panelH);
-  tube.addColorStop(0, 'rgba(255,240,220,.03)');
-  tube.addColorStop(.4, 'rgba(0,0,0,0)');
-  tube.addColorStop(1, 'rgba(0,0,0,.2)');
-  cx.fillStyle = tube;
-  cx.fillRect(padX + 1, panelY + 1, avail - 2, panelH - 2);
-  for (const sp of SPECKS) {
-    cx.fillStyle = 'rgba(242,222,200,' + sp.a.toFixed(3) + ')';
-    cx.fillRect(sp.x * w, sp.y * h, sp.r, sp.r);
-  }
+  blitLayer(scene.glass);
 }
 
 /* ---------- boot sequence: night-noir VIP sedan welcome (7s) ---------- */
@@ -539,17 +601,22 @@ function drawGauge(t) {
 }
 
 function bootFrame(t0) {
+  // Write DOM text and styles only when their value changes; the old loop
+  // touched the log, progress bar, status and logo on every frame.
+  const last = { log: '', pct: -1, status: '', welcome: '', logo: -1 };
   return function loop(now) {
     const t = now - t0;
     bootRAF = requestAnimationFrame(loop);
 
-    // logo: power-cycle dip, then slow fade up and a breathing rose/amber glow
-    logoFrame.style.opacity = t < 300 ? 1 - 0.95 * (t / 300) : 0.05 + 0.95 * smooth(clamp((t - 300) / 1500));
-    const br = 0.5 + 0.5 * Math.sin(t * 0.0015);
-    logoFrame.style.filter = `drop-shadow(0 10px 14px rgba(0,0,0,.6)) drop-shadow(0 0 ${10 + 4 * br}px rgba(232,128,162,${0.12 + 0.05 * br}))`;
-
-    // No sweeping streaks: the startup readout remains calm and legible.
-    $('streak').style.opacity = 0;
+    // logo: power-cycle dip, then slow fade up and a breathing rose/amber glow.
+    // The glow breathes slowly, so 12 updates a second is plenty.
+    if (t < 320 || t - last.logo >= 85) {
+      last.logo = t;
+      const op = t < 300 ? 1 - 0.95 * (t / 300) : 0.05 + 0.95 * smooth(clamp((t - 300) / 1500));
+      logoFrame.style.opacity = op.toFixed(2);
+      const br = 0.5 + 0.5 * Math.sin(t * 0.0015);
+      logoFrame.style.filter = `drop-shadow(0 10px 14px rgba(0,0,0,.6)) drop-shadow(0 0 ${(10 + 4 * br).toFixed(1)}px rgba(232,128,162,${(0.12 + 0.05 * br).toFixed(2)}))`;
+    }
 
     // terminal log (last 6 lines), typed out
     const lines = [];
@@ -558,7 +625,8 @@ function bootFrame(t0) {
       lines.push('> ' + (label.padEnd(26, '.') + ' ' + status).slice(0, Math.floor((t - at) / 28)));
     }
     if (lines.length && Math.floor(t / 300) % 2) lines[lines.length - 1] += '_';
-    $('bootLog').textContent = lines.slice(-6).join('\n');
+    const log = lines.length ? lines.slice(-6).join('\n') : '';
+    if (log !== last.log) { last.log = log; bootLogEl.textContent = log; }
 
     drawGauge(t);
 
@@ -573,13 +641,17 @@ function bootFrame(t0) {
     }
     drawBars(bootCanvas, bctx, heights, peaks, null, 0, false);
 
-    $('welcome').style.opacity = clamp((t - 5900) / 700);
+    const welcome = clamp((t - 5900) / 700).toFixed(2);
+    if (welcome !== last.welcome) { last.welcome = welcome; welcomeEl.style.opacity = welcome; }
 
     const pct = Math.floor(smooth(clamp(t / DUR)) * 100);
-    $('progress-fill').style.width = pct + '%';
-    $('pct-display').textContent = String(pct).padStart(2, '0') + '%';
+    if (pct !== last.pct) {
+      last.pct = pct;
+      progressEl.style.width = pct + '%';
+      pctEl.textContent = String(pct).padStart(2, '0') + '%';
+    }
     let st = STAGES[0][1]; for (const [q, txt] of STAGES) if (pct >= q) st = txt;
-    $('status-line').textContent = st;
+    if (st !== last.status) { last.status = st; statusEl.textContent = st; }
 
     if (t >= DUR) { cancelAnimationFrame(bootRAF); finishBoot(); }
   };
@@ -710,10 +782,19 @@ overlay.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', () => { if (audioCtx && audioCtx.state !== 'running') audioCtx.resume(); });
 
 /* ---------- live analyzer ---------- */
-let lastT = 0;
+let lastT = 0, perfEma = 16.7, perfWarm = 0;
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  // Adaptive resolution: after a short warm-up, if the average frame time stays
+  // above ~23 ms, step the canvas pixel density down (2 -> 1.5 -> 1) to keep motion smooth.
+  perfEma += (dt * 1000 - perfEma) * .06;
+  if (perfWarm < 90) perfWarm++;
+  else if (perfEma > 23 && pixelCap > 1) {
+    pixelCap = Math.max(1, Math.round(pixelCap * 2 - 1) / 2);
+    perfEma = 16.7; perfWarm = 0;
+    sizeAll();
+  }
   if (audioCtx.state !== 'running') audioCtx.resume();
   analyser.getByteFrequencyData(dataArray);
   analyser.getByteTimeDomainData(waveformArray);
