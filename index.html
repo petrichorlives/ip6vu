@@ -138,18 +138,6 @@
 
     <div class="start-prompt" id="start-prompt">[ tap screen to initialize ]</div>
 
-    <div class="phosphor-card" aria-hidden="true">
-      <div class="phosphor-head"><span>Phosphor Reference Card</span><i></i><b>CAL-80</b></div>
-      <div class="phosphor-row">
-        <span class="swatch" style="--sw:#403d68;--gl:rgba(100,96,176,.55)"><i></i><b>01 Violet Dusk</b><small>Floor &middot; 403D68</small></span>
-        <span class="swatch" style="--sw:#5a4682;--gl:rgba(126,94,180,.5)"><i></i><b>02 Faded Iris</b><small>Low &middot; 5A4682</small></span>
-        <span class="swatch" style="--sw:#88508a;--gl:rgba(176,96,176,.45)"><i></i><b>03 Mulberry</b><small>Low-mid &middot; 88508A</small></span>
-        <span class="swatch" style="--sw:#b65f8c;--gl:rgba(214,112,158,.45)"><i></i><b>04 Dust Rose</b><small>Mid &middot; B65F8C</small></span>
-        <span class="swatch" style="--sw:#d68a7f;--gl:rgba(232,146,128,.42)"><i></i><b>05 Cinder Peach</b><small>High &middot; D68A7F</small></span>
-        <span class="swatch" style="--sw:#f0bb7a;--gl:rgba(255,196,126,.5)"><i></i><b>06 Lumen Amber</b><small>Peak &middot; F0BB7A</small></span>
-      </div>
-    </div>
-
     <div class="boot-stage">
       <div class="boot-screen">
         <div class="boot-screen-head">
@@ -312,23 +300,52 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
   const padX = 8;
   const avail = Math.max(1, w - padX * 2);
   const hasOsc = !!(live && waveform);
-  const oscTop = 5;
-  const oscH = clamp(h * .235, 48, 116);
-  const xySize = Math.min(oscH - 8, Math.max(42, avail * .27));
-  const xyX = padX + avail - xySize - 7;
-  const traceLeft = padX + 7;
-  const traceRight = xyX - 10;
-  const traceW = Math.max(24, traceRight - traceLeft);
-  const midY = oscTop + oscH * .55;
-  const amp = oscH * .34;
-  const xyY = oscTop + (oscH - xySize) / 2 + 1;
-  const bassY = oscTop + oscH + 8, bassH = 12;
-  const baseY = hasOsc ? h - 18 : h - 5;
-  const top = hasOsc ? Math.min(bassY + 35, baseY - 28) : 18;
-  const panelY = top - 14;
-  const panelH = Math.max(24, baseY - top + 22);
-  const maxH = Math.max(8, baseY - top);
-  const meterX = padX + 7, meterW = avail - 14;
+  // Short, wide canvases (phone landscape): the spectrum takes the left side at
+  // full height; the waveform, XY scope and bass meter stack in a right column.
+  const wideShort = hasOsc && h < 330 && w > h * 1.7;
+  const oscTop = 5, bassH = 12;
+  let oscX = padX, oscW = avail, oscH, xySize, xyX, xyY, traceLeft, traceRight, traceW, midY, amp;
+  let bassY, specX = padX, specW = avail, meterX, meterW, baseY, top, panelY, panelH, maxH;
+
+  if (wideShort) {
+    const colW = Math.min(Math.max(170, avail * .36), 320, avail * .5);
+    specW = avail - colW - 8;
+    oscX = padX + specW + 8; oscW = colW;
+    bassY = h - 33;
+    const colH = Math.max(40, bassY - 3 - oscTop - 6);
+    oscH = clamp(colH * .26, 44, 76);
+    xySize = Math.min(colW - 6, colH - oscH - 6);
+    xyX = oscX + (colW - xySize) / 2;
+    xyY = oscTop + oscH + 6;
+    traceLeft = oscX + 7;
+    traceRight = oscX + colW - 7;
+    traceW = Math.max(24, traceRight - traceLeft);
+    midY = oscTop + oscH * .55;
+    amp = oscH * .32;
+    meterX = oscX + 7; meterW = colW - 14;
+    baseY = h - 18;
+    top = 24;
+    panelY = 10;
+    panelH = Math.max(24, baseY - top + 22);
+    maxH = Math.max(8, baseY - top);
+  } else {
+    oscH = clamp(h * .235, 48, 116);
+    xySize = Math.min(oscH - 8, Math.max(42, avail * .27));
+    xyX = padX + avail - xySize - 7;
+    traceLeft = padX + 7;
+    traceRight = xyX - 10;
+    traceW = Math.max(24, traceRight - traceLeft);
+    midY = oscTop + oscH * .55;
+    amp = oscH * .34;
+    xyY = oscTop + (oscH - xySize) / 2 + 1;
+    bassY = oscTop + oscH + 8;
+    baseY = hasOsc ? h - 18 : h - 5;
+    top = hasOsc ? Math.min(bassY + 35, baseY - 28) : 18;
+    panelY = top - 14;
+    panelH = Math.max(24, baseY - top + 22);
+    maxH = Math.max(8, baseY - top);
+    meterX = padX + 7; meterW = avail - 14;
+  }
 
   const scene = getScene(c, hasOsc, (bx, gx) => {
     bx.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
@@ -342,7 +359,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     bx.fillRect(0, 0, w, h);
 
     if (hasOsc) {
-      drawInstrumentPanel(bx, padX, oscTop, avail, oscH, 'SIGNAL / TIME DOMAIN');
+      drawInstrumentPanel(bx, oscX, oscTop, oscW, oscH, 'SIGNAL / TIME DOMAIN');
       // Main time-domain trace occupies the left side of the instrument well.
       bx.strokeStyle = 'rgba(232,202,180,.24)';
       bx.lineWidth = 1;
@@ -372,7 +389,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
       bx.moveTo(plotX + 1, plotY + center); bx.lineTo(plotX + plotSize - 1, plotY + center);
       bx.stroke();
 
-      drawInstrumentPanel(bx, padX, bassY - 3, avail, 31, 'LOW / BASS ENERGY');
+      drawInstrumentPanel(bx, oscX, bassY - 3, oscW, 31, 'LOW / BASS ENERGY');
       bx.fillStyle = 'rgba(54,40,58,.64)'; bx.fillRect(meterX, bassY + 11, meterW, bassH);
       bx.strokeStyle = 'rgba(232,202,180,.25)'; bx.strokeRect(meterX + .5, bassY + 11.5, meterW - 1, bassH - 1);
       bx.strokeStyle = 'rgba(238,208,186,.28)'; bx.lineWidth = 1;
@@ -383,7 +400,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     }
 
     // Recessed well for the 24-band segmented spectrum.
-    drawInstrumentPanel(bx, padX, panelY, avail, panelH, '24-BAND FREQUENCY SPECTRUM');
+    drawInstrumentPanel(bx, specX, panelY, specW, panelH, '24-BAND FREQUENCY SPECTRUM');
 
     // Dotted graticule lines across the spectrum well, like a bench analyzer graticule.
     bx.save();
@@ -392,13 +409,13 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     bx.setLineDash([1.5, 4]);
     for (let g = 1; g <= 4; g++) {
       const gy = Math.round(baseY - maxH * g / 4) + .5;
-      bx.beginPath(); bx.moveTo(padX + 4, gy); bx.lineTo(padX + avail - 4, gy); bx.stroke();
+      bx.beginPath(); bx.moveTo(specX + 4, gy); bx.lineTo(specX + specW - 4, gy); bx.stroke();
     }
     bx.restore();
 
     if (live) {
       bx.fillStyle = 'rgba(232,202,180,.34)';
-      bx.fillRect(padX + 5, baseY + 4, avail - 10, 1);
+      bx.fillRect(specX + 5, baseY + 4, specW - 10, 1);
     }
 
     // Glass layer: light falloff in the well and fine tube dust over everything.
@@ -407,7 +424,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     tube.addColorStop(.4, 'rgba(0,0,0,0)');
     tube.addColorStop(1, 'rgba(0,0,0,.2)');
     gx.fillStyle = tube;
-    gx.fillRect(padX + 1, panelY + 1, avail - 2, panelH - 2);
+    gx.fillRect(specX + 1, panelY + 1, specW - 2, panelH - 2);
     if (hasOsc) {
       // LED-style segmentation over the bass bar.
       gx.fillStyle = 'rgba(8,6,9,.5)';
@@ -507,14 +524,14 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     if (fillW > 0) cx.fillRect(meterX + 1, bassY + 12, fillW, bassH - 2);
   }
 
-  const gap = Math.max(1, Math.floor(avail * .006));
-  const bw = Math.max(1.5, (avail - gap * (BARS - 1)) / BARS);
+  const gap = Math.max(1, Math.floor(specW * .006));
+  const bw = Math.max(1.5, (specW - gap * (BARS - 1)) / BARS);
   const maxSeg = Math.max(1, Math.floor(maxH / STEP));
 
   const ghost = new Path2D();
   const paths = COLORS.map(() => new Path2D());
   const glow = new Path2D(), caps = new Path2D(), capGlow = new Path2D();
-  let x = padX + 1;
+  let x = specX + 1;
 
   for (let i = 0; i < BARS; i++) {
     for (let s = 0; s < maxSeg; s++) ghost.rect(x, baseY - s * STEP, bw, BLOCK_H);
@@ -799,7 +816,8 @@ function animate(now) {
   analyser.getByteFrequencyData(dataArray);
   analyser.getByteTimeDomainData(waveformArray);
 
-  const maxH = Math.max(12, canvas._h * .48);
+  // Match the bar headroom used in drawBars: full height on short, wide canvases.
+  const maxH = Math.max(12, canvas._w > canvas._h * 1.7 && canvas._h < 330 ? canvas._h - 42 : canvas._h * .48);
   // Bass meter follows the average energy in the lowest usable frequency bins.
   const bassEnd = Math.max(2, Math.min(dataArray.length - 1, Math.ceil(180 / (audioCtx.sampleRate / analyser.fftSize))));
   let bassSum = 0;
