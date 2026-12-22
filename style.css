@@ -45,7 +45,8 @@ html,body{width:100vw;height:100vh;height:100dvh;background:#110e10;font-family:
 em{font-style:normal}
 i{font-style:normal}
 /* film grain and a poster-like vignette over the whole unit */
-body::before{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:var(--noise);background-size:170px 170px;opacity:.42;mix-blend-mode:overlay}
+/* Poster vignette over the whole unit. The grain itself lives in the static
+   shell, bezel and overlay layers, so nothing has to blend over the live canvas. */
 body::after{content:"";position:fixed;inset:0;z-index:49;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 54%,rgba(5,4,7,.5) 100%)}
 
 /* ---------- main housing: dim, grimy putty plastic ---------- */
@@ -166,16 +167,18 @@ body::after{content:"";position:fixed;inset:0;z-index:49;pointer-events:none;bac
 .vis-container::after{
   content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   background:
-    linear-gradient(180deg,transparent 0%,rgba(255,236,212,.05) 42%,rgba(255,240,220,.085) 50%,rgba(255,236,212,.05) 58%,transparent 100%),
     radial-gradient(ellipse at 50% 46%,transparent 46%,rgba(0,0,0,.5) 100%),
     radial-gradient(ellipse at 22% 0%,rgba(255,234,208,.07),transparent 42%),
     linear-gradient(114deg,rgba(255,244,224,.05) 0%,rgba(255,244,224,.016) 15%,transparent 28%);
-  background-size:100% 24%,100% 100%,100% 100%,100% 100%;
-  background-repeat:no-repeat;
-  animation:humroll 9s linear infinite;
 }
-@keyframes humroll{0%{background-position:50% -35%,50% 50%,50% 50%,50% 50%}100%{background-position:50% 135%,50% 50%,50% 50%,50% 50%}}
-@keyframes humroll1{0%{background-position:50% -35%}100%{background-position:50% 135%}}
+/* rolling hum bar: moved with transform so it runs on the compositor, not as a repaint */
+.crt-hum{
+  position:absolute;left:0;right:0;top:0;height:26%;pointer-events:none;z-index:2;
+  background:linear-gradient(180deg,transparent 0%,rgba(255,236,212,.045) 38%,rgba(255,240,220,.085) 50%,rgba(255,236,212,.045) 62%,transparent 100%);
+  transform:translate3d(0,-110%,0);animation:humroll 9s linear infinite;will-change:transform;
+}
+.crt-hum-boot{z-index:4;height:28%;animation-duration:7s}
+@keyframes humroll{0%{transform:translate3d(0,-110%,0)}100%{transform:translate3d(0,400%,0)}}
 @keyframes crtflick{0%,100%{opacity:.97}7%{opacity:1}12%{opacity:.91}18%{opacity:1}53%{opacity:.95}57%{opacity:1}81%{opacity:.93}84%{opacity:1}}
 .freq-legend{position:absolute;bottom:4px;left:13px;right:13px;display:flex;justify-content:space-between;font:500 7px/1 var(--font-mono);color:rgba(226,201,182,.62);pointer-events:none;z-index:3;letter-spacing:.4px;text-shadow:0 1px 1px #000}
 .freq-legend span{padding-left:4px;border-left:1px solid rgba(232,155,183,.34)}
@@ -365,13 +368,6 @@ body::after{content:"";position:fixed;inset:0;z-index:49;pointer-events:none;bac
     radial-gradient(ellipse at 50% 48%,transparent 52%,rgba(0,0,0,.42) 100%);
   opacity:.7;
 }
-/* rolling vertical hum bar on the boot tube */
-.boot-screen::after{
-  content:"";position:absolute;inset:0;pointer-events:none;z-index:4;border-radius:inherit;
-  background:linear-gradient(180deg,transparent 0%,rgba(255,236,212,.045) 42%,rgba(255,240,220,.085) 50%,rgba(255,236,212,.045) 58%,transparent 100%);
-  background-size:100% 26%;background-repeat:no-repeat;
-  animation:humroll1 7s linear infinite;
-}
 /* tube settles after power-on: brief wobble and brightness surge */
 @keyframes degauss{0%{transform:translate3d(0,0,0) scale(1.01,1.005);filter:brightness(1.35)}12%{transform:translate3d(-2px,1px,0) skewX(-.6deg) scale(.995,1.004);filter:brightness(.9)}26%{transform:translate3d(2px,-1px,0) skewX(.5deg) scale(1.004,.997);filter:brightness(1.12)}44%{transform:translate3d(-1px,0,0) skewX(-.25deg);filter:brightness(.96)}62%{transform:translate3d(1px,0,0);filter:brightness(1.04)}100%{transform:none;filter:none}}
 .boot-screen-head{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px 7px;font:400 13px/1 var(--font-pixel);letter-spacing:1.2px;color:rgba(232,207,186,.56);text-transform:uppercase;white-space:nowrap}
@@ -414,7 +410,7 @@ body::after{content:"";position:fixed;inset:0;z-index:49;pointer-events:none;bac
 
 /* keep decorative tube motion calm for users who ask for less motion */
 @media (prefers-reduced-motion:reduce){
-  #visCanvas,.vis-container::after,.boot-screen::after,.overlay-booting .boot-screen{animation:none}
+  #visCanvas,.crt-hum,.overlay-booting .boot-screen{animation:none}
 }
 
 /* ---------- responsive: tablet / phone ---------- */
