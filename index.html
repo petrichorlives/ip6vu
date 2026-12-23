@@ -188,6 +188,12 @@ const heights = new Float32Array(BARS), peaks = new Float32Array(BARS), peakTime
 // Backing-store density: cap at 2x (crisp traces, fewer pixels on 3x screens).
 // animate() lowers it in 0.5 steps if the device cannot keep up.
 let pixelCap = Math.min(window.devicePixelRatio || 1, 2);
+// Pixel budget: large laptop/desktop viewports get a lower density cap so the
+// live canvas stays near 2.4 megapixels instead of scaling 2x across the screen.
+function pixelBudgetCap() {
+  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+  return Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(2400000 / (w * h))));
+}
 function setupCanvas(c, cx) {
   const dpr = pixelCap;
   c._w = c.clientWidth; c._h = c.clientHeight;
@@ -203,7 +209,7 @@ function sizeAll() {
   tctx.clearRect(0, 0, trail.width, trail.height);
 }
 function resizeAll() {
-  pixelCap = Math.min(window.devicePixelRatio || 1, 2);
+  pixelCap = pixelBudgetCap();
   perfEma = 16.7; perfWarm = 0;
   sizeAll();
 }
@@ -278,7 +284,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
   const hasOsc = !!(live && waveform);
   // Short, wide canvases (phone landscape): the spectrum takes the left side at
   // full height; the waveform, XY scope and bass meter stack in a right column.
-  const wideShort = hasOsc && h < 330 && w > h * 1.7;
+  const wideShort = hasOsc && h < 430 && w > h * 1.7;
   const oscTop = 5, bassH = 12;
   let oscX = padX, oscW = avail, oscH, xySize, xyX, xyY, traceLeft, traceRight, traceW, midY, amp;
   let bassY, specX = padX, specW = avail, meterX, meterW, baseY, top, panelY, panelH, maxH;
@@ -289,15 +295,15 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     oscX = padX + specW + 8; oscW = colW;
     bassY = h - 33;
     const colH = Math.max(40, bassY - 3 - oscTop - 6);
-    oscH = clamp(colH * .26, 44, 76);
+    oscH = clamp(colH * .30, 52, 96);
     xySize = Math.min(colW - 6, colH - oscH - 6);
     xyX = oscX + (colW - xySize) / 2;
     xyY = oscTop + oscH + 6;
     traceLeft = oscX + 7;
     traceRight = oscX + colW - 7;
     traceW = Math.max(24, traceRight - traceLeft);
-    midY = oscTop + oscH * .55;
-    amp = oscH * .32;
+    midY = oscTop + oscH * .58;
+    amp = oscH * .34;
     meterX = oscX + 7; meterW = colW - 14;
     baseY = h - 18;
     top = 24;
@@ -312,7 +318,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     traceRight = xyX - 10;
     traceW = Math.max(24, traceRight - traceLeft);
     midY = oscTop + oscH * .55;
-    amp = oscH * .34;
+    amp = oscH * .36;
     xyY = oscTop + (oscH - xySize) / 2 + 1;
     bassY = oscTop + oscH + 8;
     baseY = hasOsc ? h - 18 : h - 5;
@@ -438,13 +444,15 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     // quiet inputs jump up quickly, loud hits duck the gain just as quickly.
     const rmsNow = Math.sqrt(sumSq / waveform.length);
     oscRmsEma += (rmsNow - oscRmsEma) * (rmsNow > oscRmsEma ? 0.65 : 0.22);
-    const adaptiveGain = clamp(0.42 / (oscRmsEma + 0.02), 2.0, 8.0);
-    const sampleStep = Math.max(1, Math.floor(waveform.length / Math.max(1, traceW)));
+    const adaptiveGain = clamp(0.42 / (oscRmsEma + 0.02), 2.2, 10.0);
+    // ~1 point per pixel is plenty; a lower point count keeps the wide bloom
+    // strokes cheap on large canvases.
+    const sampleStep = Math.max(1, Math.floor(waveform.length / clamp(traceW * .7, 90, 460)));
     const tracePath = new Path2D();
     let first = true;
     for (let i = 0; i < waveform.length; i += sampleStep) {
       const raw = (waveform[i] - mean) / 128;
-      const shaped = Math.tanh(raw * adaptiveGain * 2.6);
+      const shaped = Math.tanh(raw * adaptiveGain * 3.0);
       const x = traceLeft + (i / (waveform.length - 1)) * traceW;
       const y = midY - shaped * amp;
       if (first) { tracePath.moveTo(x, y); first = false; } else tracePath.lineTo(x, y);
@@ -457,7 +465,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     const delayBase = Math.max(8, Math.floor(waveform.length / 16));
     const delaySpan = Math.max(4, Math.floor(waveform.length / 64));
     const delay = delayBase + Math.round(Math.sin(performance.now() * 0.0009) * delaySpan);
-    const xyDrive = adaptiveGain * 2.3;
+    const xyDrive = adaptiveGain * 2.6;
     const xyPath = new Path2D();
     const stride = Math.max(1, Math.floor(waveform.length / 220));
     for (let i = delay; i < waveform.length; i += stride) {
@@ -470,12 +478,19 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
 
     // Phosphor persistence: fade the ghost layer at half resolution (soft by
     // nature, 4x cheaper), add this frame, composite additively, then draw the
-    // crisp beam on top.
+    // crisp beam on top. Only the scope area of the trail is faded and blitted,
+    // so the ghost pass does not touch the spectrum well on large screens.
     if (trail.width && trail.height) {
+      const trX = wideShort ? oscX - 4 : 0;
+      const trY = wideShort ? oscTop - 4 : 0;
+      const trW = w - trX;
+      const trH = wideShort ? h - trY : bassY + 16 - trY;
+      const sx = trX * trail.width / w, sy = trY * trail.height / h;
+      const sw = trW * trail.width / w, sh = trH * trail.height / h;
       tctx.setTransform(1, 0, 0, 1, 0, 0);
       tctx.globalCompositeOperation = 'destination-out';
       tctx.fillStyle = 'rgba(0,0,0,.27)';
-      tctx.fillRect(0, 0, trail.width, trail.height);
+      tctx.fillRect(sx, sy, sw, sh);
       tctx.globalCompositeOperation = 'source-over';
       tctx.setTransform(trail.width / w, 0, 0, trail.height / h, 0, 0);
       tctx.lineJoin = 'round'; tctx.lineCap = 'round';
@@ -485,17 +500,15 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
       cx.setTransform(1, 0, 0, 1, 0, 0);
       cx.globalCompositeOperation = 'lighter';
       cx.globalAlpha = .58;
-      cx.drawImage(trail, 0, 0, c.width, c.height);
+      cx.drawImage(trail, sx, sy, sw, sh, trX * c.width / w, trY * c.height / h, trW * c.width / w, trH * c.height / h);
       cx.restore();
     }
 
     // Soft bloom from layered wide strokes: no canvas shadow blur in the hot path.
     cx.lineJoin = 'round'; cx.lineCap = 'round';
-    cx.strokeStyle = 'rgba(232,128,162,.1)'; cx.lineWidth = 7; cx.stroke(tracePath);
-    cx.strokeStyle = 'rgba(232,128,162,.18)'; cx.lineWidth = 3.6; cx.stroke(tracePath);
+    cx.strokeStyle = 'rgba(232,128,162,.17)'; cx.lineWidth = 6.5; cx.stroke(tracePath);
     cx.strokeStyle = '#f2d8ae'; cx.lineWidth = 1.25; cx.stroke(tracePath);
-    cx.strokeStyle = 'rgba(126,185,176,.12)'; cx.lineWidth = 6; cx.stroke(xyPath);
-    cx.strokeStyle = 'rgba(126,185,176,.24)'; cx.lineWidth = 3; cx.stroke(xyPath);
+    cx.strokeStyle = 'rgba(126,185,176,.22)'; cx.lineWidth = 5; cx.stroke(xyPath);
     cx.strokeStyle = '#8ac5bb'; cx.lineWidth = 1; cx.stroke(xyPath);
 
     // Bass meter fill. The recess and LED segments live in the cached layers.
@@ -512,7 +525,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
 
   const ghost = new Path2D();
   const paths = COLORS.map(() => new Path2D());
-  const glow = new Path2D(), caps = new Path2D(), capGlow = new Path2D();
+  const glow = new Path2D(), halo = new Path2D(), caps = new Path2D(), capGlow = new Path2D();
   let x = specX + 1;
 
   for (let i = 0; i < BARS; i++) {
@@ -526,6 +539,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     if (active > 0) {
       const ty = baseY - (active - 1) * STEP;
       glow.rect(x - 1, ty - 2, bw + 2, BLOCK_H + 4);
+      halo.rect(x - 3, ty - 5, bw + 6, BLOCK_H + 10);
     }
     if (pks[i] > 2) {
       const cy = baseY - Math.min(maxH, pks[i]);
@@ -537,12 +551,11 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
 
   cx.fillStyle = 'rgba(232,200,182,.075)';
   cx.fill(ghost);
-  // One blurred pass gives the bars their halo; color fills and caps stay crisp.
-  cx.shadowColor = 'rgba(232,120,160,.6)';
-  cx.shadowBlur = 6;
-  cx.fillStyle = 'rgba(236,132,166,.15)';
+  // Soft halo from two stacked translucent passes (no shadow blur per frame).
+  cx.fillStyle = 'rgba(232,120,160,.05)';
+  cx.fill(halo);
+  cx.fillStyle = 'rgba(236,138,170,.13)';
   cx.fill(glow);
-  cx.shadowBlur = 0;
   cx.fillStyle = 'rgba(255,206,140,.16)';
   cx.fill(capGlow);
   COLORS.forEach((col, i) => { cx.fillStyle = col; cx.fill(paths[i]); });
@@ -784,13 +797,15 @@ document.addEventListener('pointerdown', () => { if (audioCtx && audioCtx.state 
 let lastT = 0, perfEma = 16.7, perfWarm = 0;
 function animate(now) {
   requestAnimationFrame(animate);
+  // Cap the live loop near 60 fps: 120 Hz panels otherwise repaint twice as often.
+  if (now - lastT < 13.5) return;
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   // Adaptive resolution: after a short warm-up, if the average frame time stays
-  // above ~23 ms, step the canvas pixel density down (2 -> 1.5 -> 1) to keep motion smooth.
-  perfEma += (dt * 1000 - perfEma) * .06;
-  if (perfWarm < 90) perfWarm++;
-  else if (perfEma > 23 && pixelCap > 1) {
-    pixelCap = Math.max(1, Math.round(pixelCap * 2 - 1) / 2);
+  // above ~22 ms, step the canvas pixel density down in 0.5 steps to keep motion smooth.
+  perfEma += (dt * 1000 - perfEma) * .12;
+  if (perfWarm < 45) perfWarm++;
+  else if (perfEma > 22 && pixelCap > 1) {
+    pixelCap = Math.max(1, pixelCap - .5);
     perfEma = 16.7; perfWarm = 0;
     sizeAll();
   }
@@ -799,7 +814,7 @@ function animate(now) {
   analyser.getByteTimeDomainData(waveformArray);
 
   // Match the bar headroom used in drawBars: full height on short, wide canvases.
-  const maxH = Math.max(12, canvas._w > canvas._h * 1.7 && canvas._h < 330 ? canvas._h - 42 : canvas._h * .48);
+  const maxH = Math.max(12, canvas._w > canvas._h * 1.7 && canvas._h < 430 ? canvas._h - 42 : canvas._h * .48);
   // Bass meter follows the average energy in the lowest usable frequency bins.
   const bassEnd = Math.max(2, Math.min(dataArray.length - 1, Math.ceil(180 / (audioCtx.sampleRate / analyser.fftSize))));
   let bassSum = 0;
