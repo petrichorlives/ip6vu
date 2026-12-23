@@ -6,7 +6,7 @@
 <title>Voyager Audio Works — VAW-80 Nocturne Spectrum Analyzer</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="apple-touch-icon" href="assets/favicon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261223-2">
 </head>
 <body>
 <div class="vfd-container off" id="chassis">
@@ -26,24 +26,19 @@
       <span class="header-spec">PERSONAL SPECTRUM SYSTEM &middot; 1994</span>
       <span class="header-rule"></span>
     </div>
-    <div class="faceplate-bay header-vent-bay" aria-hidden="true">
-      <div class="vent-field">
-        <div class="vent-slat"></div><div class="vent-slat"></div><div class="vent-slat"></div>
-        <div class="vent-slat"></div><div class="vent-slat"></div><div class="vent-slat"></div>
-        <div class="vent-slat"></div><div class="vent-slat"></div><div class="vent-slat"></div>
-      </div>
-    </div>
-    <div class="faceplate-bay clock-bay">
-      <span class="clock-caption">LOCAL TIME</span>
-      <div class="time-display" id="time-display">00:00:00</div>
-    </div>
   </header>
 
   <section class="display-bezel" aria-label="Analyzer display">
     <span class="bezel-screw bs-tl"></span><span class="bezel-screw bs-tr"></span>
     <span class="bezel-screw bs-bl"></span><span class="bezel-screw bs-br"></span>
-    <div class="bezel-label"><span>DISPLAY UNIT D-24</span><i></i><span>RASTER / 24 BAND</span></div>
     <div class="bezel-spec">COLOR CRT &middot; 30 Hz &mdash; 16 kHz</div>
+    <div class="bezel-deco" aria-hidden="true">
+      <span class="deco-ticks deco-top"></span>
+      <span class="deco-ticks deco-bottom"></span>
+      <span class="deco-dots"></span>
+      <span class="deco-grip deco-grip-l"></span>
+      <span class="deco-grip deco-grip-r"></span>
+    </div>
     <div class="vis-container">
       <canvas id="visCanvas" aria-label="Live 24-band frequency spectrum, waveform, phase scope and bass meter"></canvas>
       <i class="crt-hum" aria-hidden="true"></i>
@@ -159,10 +154,6 @@ const gaugeCanvas = $('gaugeCanvas'), gctx = gaugeCanvas.getContext('2d');
 const overlay = $('overlay'), chassis = $('chassis'), logoFrame = $('logoFrame');
 const bootLogEl = $('bootLog'), welcomeEl = $('welcome'), progressEl = $('progress-fill'), pctEl = $('pct-display'), statusEl = $('status-line');
 
-function updateClock() { $('time-display').textContent = new Date().toTimeString().split(' ')[0]; }
-updateClock();
-setInterval(updateClock, 1000);
-
 const BARS = 24;
 // Logarithmic bands preserve useful low-frequency detail while spreading the highs.
 const FREQ_BOUNDS = Array.from({length:BARS}, (_, i) => {
@@ -188,7 +179,7 @@ function makeRng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 
 const speckRng = makeRng(80417);
 const SPECKS = Array.from({ length: 64 }, () => ({ x: speckRng(), y: speckRng(), r: .35 + speckRng() * .75, a: .04 + speckRng() * .09 }));
 
-let audioCtx, analyser, dataArray, waveformArray, binRanges;
+let audioCtx, analyser, dataArray, waveformArray, binRanges, oscRmsEma = 0;
 let isInitialized = false, isBooting = false, micReady = false, bootRAF = 0, micStream = null;
 
 const heights = new Float32Array(BARS), peaks = new Float32Array(BARS), peakTimers = new Float32Array(BARS), prevTarget = new Float32Array(BARS);
@@ -443,29 +434,35 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
       const v = (waveform[i] - mean) / 128;
       sumSq += v * v;
     }
-    const rms = Math.sqrt(sumSq / waveform.length);
-    const adaptiveGain = clamp(0.30 / (rms + 0.018), 1.5, 5.5);
+    // Fast-attack / slower-release level follower keeps the scope gain lively:
+    // quiet inputs jump up quickly, loud hits duck the gain just as quickly.
+    const rmsNow = Math.sqrt(sumSq / waveform.length);
+    oscRmsEma += (rmsNow - oscRmsEma) * (rmsNow > oscRmsEma ? 0.65 : 0.22);
+    const adaptiveGain = clamp(0.42 / (oscRmsEma + 0.02), 2.0, 8.0);
     const sampleStep = Math.max(1, Math.floor(waveform.length / Math.max(1, traceW)));
     const tracePath = new Path2D();
     let first = true;
     for (let i = 0; i < waveform.length; i += sampleStep) {
       const raw = (waveform[i] - mean) / 128;
-      const shaped = Math.tanh(raw * adaptiveGain * 2.15);
+      const shaped = Math.tanh(raw * adaptiveGain * 2.6);
       const x = traceLeft + (i / (waveform.length - 1)) * traceW;
       const y = midY - shaped * amp;
       if (first) { tracePath.moveTo(x, y); first = false; } else tracePath.lineTo(x, y);
     }
 
-    // Compact XY / Lissajous phase scope. A delayed copy of the mono input
-    // supplies the second axis, producing a stable phase portrait from one mic.
+    // Compact XY / Lissajous phase scope. A slowly drifting delayed copy of the
+    // mono input supplies the second axis, so the phase portrait keeps moving.
     const inset = 5, plotX = xyX + inset, plotY = xyY + inset + 5;
     const plotSize = xySize - inset * 2 - 5, center = plotSize / 2;
-    const delay = Math.max(8, Math.floor(waveform.length / 16));
+    const delayBase = Math.max(8, Math.floor(waveform.length / 16));
+    const delaySpan = Math.max(4, Math.floor(waveform.length / 64));
+    const delay = delayBase + Math.round(Math.sin(performance.now() * 0.0009) * delaySpan);
+    const xyDrive = adaptiveGain * 2.3;
     const xyPath = new Path2D();
     const stride = Math.max(1, Math.floor(waveform.length / 220));
     for (let i = delay; i < waveform.length; i += stride) {
-      const xv = Math.tanh(((waveform[i] - mean) / 128) * adaptiveGain * 1.65);
-      const yv = Math.tanh(((waveform[i - delay] - mean) / 128) * adaptiveGain * 1.65);
+      const xv = Math.tanh(((waveform[i] - mean) / 128) * xyDrive);
+      const yv = Math.tanh(((waveform[i - delay] - mean) / 128) * xyDrive);
       const px = plotX + center + xv * (center - 2);
       const py = plotY + center - yv * (center - 2);
       if (i === delay) xyPath.moveTo(px, py); else xyPath.lineTo(px, py);
@@ -477,7 +474,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     if (trail.width && trail.height) {
       tctx.setTransform(1, 0, 0, 1, 0, 0);
       tctx.globalCompositeOperation = 'destination-out';
-      tctx.fillStyle = 'rgba(0,0,0,.34)';
+      tctx.fillStyle = 'rgba(0,0,0,.27)';
       tctx.fillRect(0, 0, trail.width, trail.height);
       tctx.globalCompositeOperation = 'source-over';
       tctx.setTransform(trail.width / w, 0, 0, trail.height / h, 0, 0);
@@ -487,7 +484,7 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
       cx.save();
       cx.setTransform(1, 0, 0, 1, 0, 0);
       cx.globalCompositeOperation = 'lighter';
-      cx.globalAlpha = .5;
+      cx.globalAlpha = .58;
       cx.drawImage(trail, 0, 0, c.width, c.height);
       cx.restore();
     }
@@ -661,7 +658,7 @@ function bootFrame(t0) {
 
 function finishBoot() {
   if (audioCtx.state !== 'running') audioCtx.resume();
-  heights.fill(0); peaks.fill(0);
+  heights.fill(0); peaks.fill(0); oscRmsEma = 0;
   tctx.clearRect(0, 0, trail.width, trail.height);
   $('sys-status').textContent = 'SYS_ON';
   // Clean handoff: no full-screen flash.
