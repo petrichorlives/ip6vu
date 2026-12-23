@@ -6,7 +6,7 @@
 <title>Voyager Audio Works — VAW-80 Nocturne Spectrum Analyzer</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="apple-touch-icon" href="assets/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261223-2">
+<link rel="stylesheet" href="style.css?v=20261223-3">
 </head>
 <body>
 <div class="vfd-container off" id="chassis">
@@ -179,7 +179,7 @@ function makeRng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 
 const speckRng = makeRng(80417);
 const SPECKS = Array.from({ length: 64 }, () => ({ x: speckRng(), y: speckRng(), r: .35 + speckRng() * .75, a: .04 + speckRng() * .09 }));
 
-let audioCtx, analyser, dataArray, waveformArray, binRanges, oscRmsEma = 0;
+let audioCtx, analyser, dataArray, waveformArray, binRanges, oscPeakEma = 0, xyDelay = 0;
 let isInitialized = false, isBooting = false, micReady = false, bootRAF = 0, micStream = null;
 
 const heights = new Float32Array(BARS), peaks = new Float32Array(BARS), peakTimers = new Float32Array(BARS), prevTarget = new Float32Array(BARS);
@@ -432,19 +432,21 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
   blitLayer(scene.base);
 
   if (hasOsc) {
-    let mean = 0;
+    let mean = 0, winPeak = 0;
     for (let i = 0; i < waveform.length; i++) mean += waveform[i];
     mean /= waveform.length;
-    let sumSq = 0;
     for (let i = 0; i < waveform.length; i++) {
-      const v = (waveform[i] - mean) / 128;
-      sumSq += v * v;
+      const a = Math.abs(waveform[i] - mean);
+      if (a > winPeak) winPeak = a;
     }
-    // Fast-attack / slower-release level follower keeps the scope gain lively:
-    // quiet inputs jump up quickly, loud hits duck the gain just as quickly.
-    const rmsNow = Math.sqrt(sumSq / waveform.length);
-    oscRmsEma += (rmsNow - oscRmsEma) * (rmsNow > oscRmsEma ? 0.65 : 0.22);
-    const adaptiveGain = clamp(0.42 / (oscRmsEma + 0.02), 2.2, 10.0);
+    // Peak follower with instant attack and a short release. Each snapshot is
+    // scaled to its own loudest point, so clicks, drum hits and speech swing
+    // the trace at once instead of riding the slow average level.
+    const peakNow = winPeak / 128;
+    oscPeakEma += (peakNow - oscPeakEma) * (peakNow > oscPeakEma ? 1 : 0.09);
+    // Scale to the snapshot peak, but let very quiet room tone stay small.
+    const quietGate = clamp(oscPeakEma / 0.03);
+    const norm = quietGate / Math.max(oscPeakEma, 0.006);
     // ~1 point per pixel is plenty; a lower point count keeps the wide bloom
     // strokes cheap on large canvases.
     const sampleStep = Math.max(1, Math.floor(waveform.length / clamp(traceW * .7, 90, 460)));
@@ -452,22 +454,34 @@ function drawBars(c, cx, hts, pks, waveform = null, bassLevel = 0, live = false)
     let first = true;
     for (let i = 0; i < waveform.length; i += sampleStep) {
       const raw = (waveform[i] - mean) / 128;
-      const shaped = Math.tanh(raw * adaptiveGain * 3.0);
+      const shaped = Math.tanh(raw * norm * 1.35);
       const x = traceLeft + (i / (waveform.length - 1)) * traceW;
       const y = midY - shaped * amp;
       if (first) { tracePath.moveTo(x, y); first = false; } else tracePath.lineTo(x, y);
     }
 
-    // Compact XY / Lissajous phase scope. A slowly drifting delayed copy of the
-    // mono input supplies the second axis, so the phase portrait keeps moving.
+    // XY / Lissajous phase scope. The mono input is plotted against a delayed
+    // copy of itself. The delay follows a quarter period of the low-passed
+    // waveform (the bass and melody pitch), so a steady note draws a round loop
+    // and changing music keeps reshaping the figure instead of sitting in one
+    // corner.
     const inset = 5, plotX = xyX + inset, plotY = xyY + inset + 5;
     const plotSize = xySize - inset * 2 - 5, center = plotSize / 2;
-    const delayBase = Math.max(8, Math.floor(waveform.length / 16));
-    const delaySpan = Math.max(4, Math.floor(waveform.length / 64));
-    const delay = delayBase + Math.round(Math.sin(performance.now() * 0.0009) * delaySpan);
-    const xyDrive = adaptiveGain * 2.6;
+    const sr = audioCtx.sampleRate;
+    const lpA = 1 - Math.exp(-2 * Math.PI * 350 / sr);
+    let lp = waveform[0] - mean, prevLp = 0, crossings = 0;
+    for (let i = 1; i < waveform.length; i++) {
+      lp += ((waveform[i] - mean) - lp) * lpA;
+      if (lp * prevLp < 0) crossings++;
+      prevLp = lp;
+    }
+    const zcHz = clamp(sr * crossings / (2 * waveform.length), 45, 480);
+    const delayTarget = clamp(sr / (4 * zcHz), 16, waveform.length * .45);
+    xyDelay += (delayTarget - xyDelay) * (xyDelay ? .09 : 1);
+    const delay = Math.max(5, Math.min(waveform.length - 2, Math.round(xyDelay + Math.sin(performance.now() * 0.0007) * Math.max(3, xyDelay * .07))));
+    const xyDrive = norm * quietGate;
     const xyPath = new Path2D();
-    const stride = Math.max(1, Math.floor(waveform.length / 220));
+    const stride = Math.max(1, Math.floor((waveform.length - delay) / 220));
     for (let i = delay; i < waveform.length; i += stride) {
       const xv = Math.tanh(((waveform[i] - mean) / 128) * xyDrive);
       const yv = Math.tanh(((waveform[i - delay] - mean) / 128) * xyDrive);
@@ -671,7 +685,7 @@ function bootFrame(t0) {
 
 function finishBoot() {
   if (audioCtx.state !== 'running') audioCtx.resume();
-  heights.fill(0); peaks.fill(0); oscRmsEma = 0;
+  heights.fill(0); peaks.fill(0); oscPeakEma = 0; xyDelay = 0;
   tctx.clearRect(0, 0, trail.width, trail.height);
   $('sys-status').textContent = 'SYS_ON';
   // Clean handoff: no full-screen flash.
